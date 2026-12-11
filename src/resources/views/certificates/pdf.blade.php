@@ -567,7 +567,7 @@
             @else
                 <div
                     class="template-text-element"
-                    style="left: {{ $x }}mm; top: {{ $y }}mm; width: {{ $widthMm }}mm; height: {{ $heightMm }}mm; font-size: {{ (float) ($element['font_size'] ?? 12) }}pt; font-weight: {{ $element['font_weight'] ?? '400' }}; text-align: {{ $element['align'] ?? 'center' }}; color: {{ $element['color'] ?? '#111827' }};"
+                    style="left: {{ $x }}mm; top: {{ $y }}mm; width: {{ $widthMm }}mm; height: {{ $heightMm }}mm; font-size: {{ (float) ($element['font_size'] ?? 12) }}pt; font-weight: {{ \App\Models\CertificateTemplate::printedFontWeight($element['font_weight'] ?? null) }}; text-align: {{ $element['align'] ?? 'center' }}; color: {{ $element['color'] ?? '#111827' }};"
                 >{{ $elementText($element) }}</div>
             @endif
         @endforeach

@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\Evidence;
 use App\Models\LearningEvent;
 use App\Models\MicrositePractice;
+use App\Services\CertificateEligibilityService;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -94,6 +95,24 @@ class ParticipantCompleteness extends Page
     public function getSelectedEventProperty(): ?LearningEvent
     {
         return $this->events->firstWhere('id', (int) $this->selectedEventId) ?? $this->events->first();
+    }
+
+    /** Syarat cetak sertifikat sesuai centang di event, status tiap syarat, dan sertifikat bila sudah terbit. */
+    public function getCertificateStatusProperty(): ?array
+    {
+        $participant = auth()->user()?->participant;
+        $event = $this->selectedEvent;
+
+        if (! $participant || ! $event) {
+            return null;
+        }
+
+        $service = app(CertificateEligibilityService::class);
+
+        return [
+            'requirements' => $service->requirementStatuses($participant, $event),
+            'certificate' => $service->ensureCertificate($participant, $event),
+        ];
     }
 
     public function getCompletenessProperty(): array

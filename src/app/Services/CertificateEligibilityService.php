@@ -8,6 +8,7 @@ use App\Models\CertificateTemplate;
 use App\Models\LearningEvent;
 use App\Models\MicrositePractice;
 use App\Models\Participant;
+use App\Support\CertificateRequirements;
 
 class CertificateEligibilityService
 {
@@ -24,41 +25,46 @@ class CertificateEligibilityService
             return ['eligible' => false, 'notes' => ['Event belum ditentukan.']];
         }
 
-        $required = $event->participantCertificateRequirements();
-        $notes = [];
-
-        if (in_array('pre_test', $required, true) && ! $this->hasAttempt($participant, $event, 'pre')) {
-            $notes[] = 'Pre-test belum selesai.';
-        }
-
-        if (in_array('post_test', $required, true) && ! $this->hasAttempt($participant, $event, 'post')) {
-            $notes[] = 'Post-test belum selesai.';
-        }
-
-        if (in_array('attendance', $required, true) && ! app(EventAttendanceService::class)->hasCheckedIn($participant, $event)) {
-            $notes[] = 'Absensi hadir belum tercatat.';
-        }
-
-        if (in_array('microsite', $required, true) && ! MicrositePractice::query()
-            ->where('participant_id', $participant->id)
-            ->where('learning_event_id', $event->id)
-            ->whereNotNull('sid_url')
-            ->exists()) {
-            $notes[] = 'Link s.id / microsite belum diisi.';
-        }
-
-        if (in_array('whatsapp_group', $required, true) && ! $participant->joined_wag) {
-            $notes[] = 'Belum join grup WhatsApp.';
-        }
-
-        if (in_array('instagram', $required, true) && ! $participant->followed_instagram) {
-            $notes[] = 'Belum follow Instagram ISOC.';
-        }
+        $notes = collect($this->requirementStatuses($participant, $event))
+            ->reject(fn (array $requirement) => $requirement['done'])
+            ->pluck('note')
+            ->values()
+            ->all();
 
         return [
             'eligible' => $notes === [],
             'notes' => $notes,
         ];
+    }
+
+    /**
+     * Status tiap syarat sertifikat yang dicentang di event (untuk ditampilkan ke peserta).
+     *
+     * @return array<int, array{key: string, label: string, done: bool, note: string}>
+     */
+    public function requirementStatuses(Participant $participant, LearningEvent $event): array
+    {
+        $checks = [
+            'pre_test' => fn () => [$this->hasAttempt($participant, $event, 'pre'), 'Pre-test belum selesai.'],
+            'post_test' => fn () => [$this->hasAttempt($participant, $event, 'post'), 'Post-test belum selesai.'],
+            'attendance' => fn () => [app(EventAttendanceService::class)->hasCheckedIn($participant, $event), 'Absensi hadir belum tercatat.'],
+            'microsite' => fn () => [MicrositePractice::query()
+                ->where('participant_id', $participant->id)
+                ->where('learning_event_id', $event->id)
+                ->whereNotNull('sid_url')
+                ->exists(), 'Link s.id / microsite belum diisi.'],
+            'whatsapp_group' => fn () => [(bool) $participant->joined_wag, 'Belum join grup WhatsApp.'],
+            'instagram' => fn () => [(bool) $participant->followed_instagram, 'Belum follow Instagram ISOC.'],
+        ];
+
+        return collect($event->participantCertificateRequirements())
+            ->map(function (string $key) use ($checks): array {
+                [$done, $note] = $checks[$key]();
+
+                return ['key' => $key, 'label' => CertificateRequirements::PARTICIPANT[$key], 'done' => $done, 'note' => $note];
+            })
+            ->values()
+            ->all();
     }
 
     /** Nomor sertifikat peserta: DSC/{tahun}/{id event 4 digit}/{id peserta 5 digit}. */

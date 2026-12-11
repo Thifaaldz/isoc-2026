@@ -153,7 +153,7 @@ class CertificateTemplateResource extends Resource
                                     ->label('Ketebalan')
                                     ->options([
                                         '400' => 'Normal',
-                                        '600' => 'Semi Bold',
+                                        '600' => 'Semi Bold (dicetak Bold)',
                                         '700' => 'Bold',
                                     ])
                                     ->default('400')

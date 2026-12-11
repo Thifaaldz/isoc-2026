@@ -24,7 +24,8 @@ class CertificateTemplatePreviewController extends Controller
             'title' => 'Nama Kegiatan / Seminar',
             'starts_at' => now(),
         ]);
-        $event->setRelation('certificatePartners', Partner::query()->where('status', 'active')->limit(6)->get());
+        // Mitra sama dengan yang tampil di Studio Sertifikat.
+        $event->setRelation('certificatePartners', $template->previewPartners());
         $event->setRelation('certificateTemplate', $template);
 
         $school = new School([

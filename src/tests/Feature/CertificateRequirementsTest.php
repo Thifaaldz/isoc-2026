@@ -79,3 +79,21 @@ test('halaman 2 sertifikat peserta (lampiran Modul & JP) bisa dimatikan per even
     CertificateRequirements::save($event, CertificateRequirements::PARTICIPANT_DEFAULT, [], showTranscript: false);
     expect($pages())->toBe(1);
 });
+
+test('bukti kelengkapan menampilkan hanya syarat sertifikat yang dicentang di event beserta tombol unduh', function () {
+    $event = makeEvent();
+    $participant = enrol($event);
+    CertificateRequirements::save($event, ['attendance'], []);
+    \Filament\Facades\Filament::setCurrentPanel(\Filament\Facades\Filament::getPanel('peserta'));
+
+    $page = fn () => \Livewire\Livewire::actingAs($participant->user)->test(\App\Filament\Pages\ParticipantCompleteness::class, ['selectedEventId' => $event->id]);
+
+    $page()->assertSee('Syarat Cetak Sertifikat')
+        ->assertSee('Absensi hadir')
+        ->assertDontSee('Pre-Test selesai')
+        ->assertSee('Belum bisa dicetak');
+
+    Attendance::query()->create(['learning_event_id' => $event->id, 'participant_id' => $participant->id, 'status' => 'hadir', 'checked_in_at' => now()]);
+
+    $page()->assertSee('Bisa dicetak')->assertSee('Unduh PDF');
+});

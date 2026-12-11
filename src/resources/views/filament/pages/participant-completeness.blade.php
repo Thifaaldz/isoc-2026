@@ -193,6 +193,42 @@
                     <span class="pc-badge {{ $data['all_complete'] ? 'ok' : 'wait' }}">{{ $data['all_complete'] ? 'Lengkap' : 'Belum lengkap' }}</span>
                 </div>
             </section>
+
+            @php $certificateStatus = $this->certificateStatus; @endphp
+            @if ($certificateStatus)
+                @php $certificate = $certificateStatus['certificate']; @endphp
+                <section class="pc-card">
+                    <div class="pc-proof-head">
+                        <div>
+                            <h3 class="pc-proof-title">Syarat Cetak Sertifikat</h3>
+                            <p class="pc-text">Syarat yang ditetapkan untuk event ini. Sertifikat bisa dicetak setelah semua syarat di bawah terpenuhi.</p>
+                        </div>
+                        <span class="pc-badge {{ $certificate->isIssued() ? 'ok' : 'wait' }}">{{ $certificate->isIssued() ? 'Bisa dicetak' : 'Belum bisa dicetak' }}</span>
+                    </div>
+
+                    @if ($certificateStatus['requirements'] === [])
+                        <p class="pc-text">Event ini tidak mewajibkan syarat tambahan untuk cetak sertifikat.</p>
+                    @else
+                        <div style="display: grid; gap: 8px; margin-top: 12px;">
+                            @foreach ($certificateStatus['requirements'] as $requirement)
+                                <div class="pc-proof-head" style="border-top: 1px solid #e5e7eb; padding-top: 8px;">
+                                    <span class="pc-text" style="margin: 0;">{{ $requirement['label'] }}</span>
+                                    <span class="pc-badge {{ $requirement['done'] ? 'ok' : 'wait' }}">{{ $requirement['done'] ? 'Selesai' : 'Belum' }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    @if ($certificate->isIssued())
+                        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;">
+                            <a class="pc-button blue" href="{{ route('certificates.preview-pdf', $certificate) }}" target="_blank">Lihat Sertifikat</a>
+                            <a class="pc-button green" href="{{ route('certificates.download-pdf', $certificate) }}">Unduh PDF</a>
+                        </div>
+                    @elseif ($certificate->status === 'revoked')
+                        <p class="pc-text" style="margin-top: 12px;">Sertifikat untuk event ini dicabut oleh admin.</p>
+                    @endif
+                </section>
+            @endif
         @endif
     </div>
 </x-filament-panels::page>

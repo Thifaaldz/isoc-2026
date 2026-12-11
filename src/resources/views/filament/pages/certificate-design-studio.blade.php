@@ -54,35 +54,81 @@
         @else
             <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_560px] 2xl:grid-cols-[minmax(0,1fr)_680px]">
                 <div class="overflow-auto rounded-xl border border-gray-200 bg-gray-100 p-4 shadow-sm dark:border-gray-800 dark:bg-gray-950 xl:sticky xl:top-6 xl:self-start">
+                    @php
+                        // Kanvas meniru PDF sertifikat: halaman A4 landscape 297 x 210 mm, font DejaVu Sans,
+                        // ukuran huruf dalam pt, tanpa padding, gambar ditarik penuh ke kotaknya (dompdf tidak mengenal object-fit).
+                        $pageWidth = 297;
+                        $pageHeight = 210;
+                        $mm = fn (float $value): string => 'calc(' . round($value, 4) . ' * var(--cert-mm))';
+                        $pt = fn (float $value): string => $mm($value * 25.4 / 72);
+                        $percentX = fn (float $value): string => round($value / $pageWidth * 100, 4) . '%';
+                        $percentY = fn (float $value): string => round($value / $pageHeight * 100, 4) . '%';
+                        $qrPreview = $this->previewQrCode();
+                        $hasPartnerElement = collect($elements)->contains(fn ($element) => ($element['type'] ?? null) === 'event_partner_logos');
+                        $partnerLogos = function (float $boxWidth, float $boxHeight) use ($partnerLogoUrls, $mm): string {
+                            // Sama dengan PDF: slot logo maks. 32 mm, jarak 1,3 mm kiri-kanan, logo utuh (tidak gepeng) di tengah slot.
+                            $count = max(1, count($partnerLogoUrls));
+                            $slot = min(32, ($boxWidth / $count) - 2.6);
+                            $html = '';
+
+                            foreach ($partnerLogoUrls as $url) {
+                                $html .= '<span style="display:flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:' . $mm($slot + 2.6) . ';height:' . $mm($boxHeight) . ';padding:0 ' . $mm(1.3) . ';">'
+                                    . '<img src="' . e($url) . '" alt="" style="max-width:100%;max-height:100%;object-fit:contain;"></span>';
+                            }
+
+                            return $html;
+                        };
+                    @endphp
+                    <style>
+                        @font-face { font-family: 'Certificate DejaVu Sans'; src: url('{{ route('certificate-fonts', 'DejaVuSans.ttf') }}') format('truetype'); font-weight: 100 599; font-style: normal; }
+                        @font-face { font-family: 'Certificate DejaVu Sans'; src: url('{{ route('certificate-fonts', 'DejaVuSans-Bold.ttf') }}') format('truetype'); font-weight: 600 1000; font-style: normal; }
+                        #cert-canvas { container-type: inline-size; --cert-mm: calc(100cqw / {{ $pageWidth }}); font-family: 'Certificate DejaVu Sans', 'DejaVu Sans', Verdana, sans-serif; color: #202427; }
+                        #cert-canvas [data-cert-element] { outline: 1px dashed rgba(59, 130, 246, .45); outline-offset: -1px; }
+                        #cert-canvas [data-cert-element]:hover { outline: 1px solid rgb(59, 130, 246); background: rgba(59, 130, 246, .06); }
+                        #cert-canvas.cert-print-view [data-cert-element],
+                        #cert-canvas.cert-print-view [data-cert-element]:hover { background: transparent; outline: none; }
+                        #cert-canvas.cert-print-view .cert-hint,
+                        #cert-canvas.cert-print-view [data-resize-handle] { display: none; }
+                        /* Diukur dari dompdf: jarak baris 1,6 x font dan baris pertama turun 0,148 x font (line-height 1.25 di PDF). */
+                        #cert-canvas .cert-text { box-sizing: border-box; height: 100%; line-height: 1.6; overflow: hidden; padding-top: 0.148em; white-space: pre-line; width: 100%; }
+                    </style>
+                    <div class="mx-auto mb-3 flex flex-wrap items-center justify-between gap-2 text-sm" style="max-width: {{ $pageWidth * 3 }}px;">
+                        <label class="inline-flex items-center gap-2 font-medium text-gray-700 dark:text-gray-200">
+                            <input type="checkbox" wire:model.live="printView" class="rounded border-gray-300 text-primary-600">
+                            Tampilan cetak (sembunyikan garis bantu)
+                        </label>
+                        <span class="text-xs text-gray-500 dark:text-gray-400">Kanvas = hasil PDF (A4 landscape 297 × 210 mm).</span>
+                    </div>
                     <div
                         id="cert-canvas"
                         data-cert-canvas
-                        data-width-mm="{{ $width }}"
-                        data-height-mm="{{ $height }}"
-                        class="relative mx-auto overflow-hidden bg-white shadow"
-                        style="width: min(100%, {{ $width * 3 }}px); aspect-ratio: {{ $width }} / {{ $height }}; background-color: {{ $template->background_color ?? '#ffffff' }};"
+                        data-width-mm="{{ $pageWidth }}"
+                        data-height-mm="{{ $pageHeight }}"
+                        class="relative mx-auto overflow-hidden shadow {{ $printView ? 'cert-print-view' : '' }}"
+                        style="width: min(100%, {{ $pageWidth * 3 }}px); aspect-ratio: {{ $pageWidth }} / {{ $pageHeight }}; background: #ffffff;"
                     >
                         @if ($background)
-                            <img src="{{ $background }}" alt="" class="absolute inset-0 h-full w-full">
+                            <img src="{{ $background }}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1;">
                         @else
-                            <div class="absolute left-3 top-3 rounded-md bg-white/80 px-2 py-1 text-xs text-gray-500 ring-1 ring-gray-200 dark:bg-gray-900/80 dark:text-gray-300 dark:ring-gray-700">
+                            <div class="cert-hint absolute left-3 top-3 rounded-md bg-white/80 px-2 py-1 text-xs text-gray-500 ring-1 ring-gray-200" style="z-index: 1;">
                                 Background belum diatur
+                            </div>
+                        @endif
+
+                        @if (! $hasPartnerElement && filled($partnerLogoUrls))
+                            {{-- PDF otomatis menambahkan logo mitra event di posisi ini bila desain belum punya elemen Logo Mitra Event. --}}
+                            <div style="position: absolute; left: {{ $percentX(18) }}; top: {{ $percentY(14) }}; width: {{ $percentX(86) }}; height: {{ $percentY(16) }}; z-index: 5; display: flex; pointer-events: none;" title="Logo mitra event (otomatis)">
+                                {!! $partnerLogos(86, 16) !!}
                             </div>
                         @endif
 
                         @foreach ($elements as $index => $element)
                             @php
                                 $type = $element['type'] ?? 'custom_text';
-                                $elementWidth = (float) ($element['width'] ?? 40);
-                                $elementHeight = (float) ($element['height'] ?? 10);
-                                $fontSize = (float) ($element['font_size'] ?? 12);
                                 $elementX = (float) ($element['x'] ?? 0);
                                 $elementY = (float) ($element['y'] ?? 0);
-                                $elementXPercent = ($elementX / $width) * 100;
-                                $elementYPercent = ($elementY / $height) * 100;
-                                $elementWidthPercent = ($elementWidth / $width) * 100;
-                                $elementHeightPercent = ($elementHeight / $height) * 100;
-                                $previewFontSize = max(8, $fontSize * 1.2);
+                                $elementWidth = max(1, (float) ($element['width'] ?? 20));
+                                $elementHeight = max(1, (float) ($element['height'] ?? 10));
                                 $image = $this->imageUrl($element['image_path'] ?? null);
                             @endphp
 
@@ -94,40 +140,43 @@
                                 data-y="{{ $elementY }}"
                                 data-width-mm="{{ $elementWidth }}"
                                 data-height-mm="{{ $elementHeight }}"
-                                style="left: {{ $elementXPercent }}%; top: {{ $elementYPercent }}%; width: {{ $elementWidthPercent }}%; height: {{ $elementHeightPercent }}%; font-size: {{ $previewFontSize }}px; touch-action: none;"
-                                class="group absolute cursor-move select-none overflow-hidden border border-primary-500/50 bg-white/65 p-1 text-center leading-tight ring-1 ring-white/60 transition hover:bg-primary-50 dark:bg-gray-900/70 dark:hover:bg-primary-950"
-                                title="Geser elemen. Tarik kotak kecil kanan bawah untuk ubah ukuran."
+                                style="position: absolute; left: {{ $percentX($elementX) }}; top: {{ $percentY($elementY) }}; width: {{ $percentX($elementWidth) }}; height: {{ $percentY($elementHeight) }}; z-index: {{ $type === 'white_box' ? 4 : 5 }}; touch-action: none;"
+                                class="group cursor-move select-none"
+                                title="{{ $element['label'] ?? $type }} — geser elemen, tarik kotak kecil kanan bawah untuk ubah ukuran."
                             >
                                 @if ($type === 'event_partner_logos')
-                                    <div class="flex h-full w-full items-center gap-1 overflow-hidden">
-                                        @forelse ($partnerLogoUrls as $logoUrl)
-                                            <img src="{{ $logoUrl }}" alt="" class="h-full min-w-0 object-contain">
-                                        @empty
-                                            <span class="text-xs text-gray-500">Logo mitra event</span>
-                                        @endforelse
-                                    </div>
+                                    @if (filled($partnerLogoUrls))
+                                        <div style="display: flex; height: 100%; overflow: hidden;">{!! $partnerLogos($elementWidth, $elementHeight) !!}</div>
+                                    @else
+                                        <span class="cert-hint grid h-full place-items-center text-xs text-gray-500">Logo mitra event (kosong bila event tanpa mitra)</span>
+                                    @endif
                                 @elseif ($type === 'white_box')
-                                    <div class="h-full w-full" style="background: {{ $element['color'] ?? '#ffffff' }}"></div>
+                                    <div style="width: 100%; height: 100%; background: {{ $element['color'] ?? '#ffffff' }};"></div>
                                 @elseif (in_array($type, $this->imageElementTypes(), true))
                                     @if ($image)
-                                        <img src="{{ $image }}" alt="" class="h-full w-full object-contain">
+                                        <img src="{{ $image }}" alt="" draggable="false" style="display: block; width: 100%; height: 100%;">
                                     @else
-                                        <span class="text-xs text-gray-500">Gambar</span>
+                                        <span class="cert-hint grid h-full place-items-center text-xs text-gray-500">Gambar</span>
                                     @endif
                                 @elseif ($type === 'qr_code')
-                                    <span class="grid h-full place-items-center text-xs font-semibold text-gray-500">QR</span>
+                                    <div style="width: 100%; height: 100%; background: #ffffff;">
+                                        @if ($qrPreview)
+                                            <img src="{{ $qrPreview }}" alt="QR" draggable="false" style="display: block; width: 100%; height: 100%;">
+                                        @endif
+                                    </div>
                                 @else
-                                    <span style="font-weight: {{ $element['font_weight'] ?? '400' }}; color: {{ $element['color'] ?? '#111827' }}; text-align: {{ $element['align'] ?? 'center' }};">
-                                        {!! nl2br(e($this->previewValue($element))) !!}
-                                    </span>
+                                    <div class="cert-text" style="font-size: {{ $pt((float) ($element['font_size'] ?? 12)) }}; font-weight: {{ \App\Models\CertificateTemplate::printedFontWeight($element['font_weight'] ?? null) }}; text-align: {{ $element['align'] ?? 'center' }}; color: {{ $element['color'] ?? '#111827' }};">{{ $this->previewValue($element) }}</div>
                                 @endif
                                 <span
                                     data-resize-handle
-                                    class="absolute bottom-0 right-0 h-3 w-3 cursor-se-resize border-l border-t border-primary-600 bg-primary-500 opacity-80 group-hover:opacity-100"
+                                    class="absolute bottom-0 right-0 h-3 w-3 cursor-se-resize border-l border-t border-primary-600 bg-primary-500 opacity-0 group-hover:opacity-100"
                                     title="Ubah ukuran"
                                 ></span>
                             </div>
                         @endforeach
+
+                        {{-- Tautan verifikasi selalu tercetak di bawah sertifikat. --}}
+                        <div style="position: absolute; left: 0; bottom: {{ $mm(3.5) }}; width: 100%; text-align: center; font-size: {{ $pt(7.5) }}; color: #1d4ed8; z-index: 6; pointer-events: none;">{{ $this->previewVerifyUrl() }}</div>
                     </div>
 
                     <div class="mt-4 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm dark:border-gray-700 dark:bg-gray-900">
@@ -307,7 +356,7 @@
                                                 <span class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">Tebal</span>
                                                 <select wire:model.blur="elements.{{ $index }}.font_weight" class="w-full rounded-lg border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900">
                                                     <option value="400">Normal</option>
-                                                    <option value="600">Semi Bold</option>
+                                                    <option value="600">Semi Bold (dicetak Bold)</option>
                                                     <option value="700">Bold</option>
                                                 </select>
                                             </label>

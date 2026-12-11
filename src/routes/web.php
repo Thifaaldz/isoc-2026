@@ -112,6 +112,11 @@ Route::middleware('auth')->get('/speaker-certificates/{event}/external/{speaker}
     ->name('speaker-certificates.external-download');
 Route::middleware('auth')->get('/certificate-templates/{template}/preview-pdf', [CertificateTemplatePreviewController::class, 'show'])
     ->name('certificate-templates.preview-pdf');
+// Font yang sama dengan PDF sertifikat (dompdf) agar Studio Sertifikat tampil persis seperti hasil cetak.
+Route::middleware('auth')->get('/certificate-fonts/{font}', fn (string $font) => response()
+    ->file(base_path('vendor/dompdf/dompdf/lib/fonts/' . $font), ['Content-Type' => 'font/ttf', 'Cache-Control' => 'public, max-age=31536000, immutable']))
+    ->whereIn('font', ['DejaVuSans.ttf', 'DejaVuSans-Bold.ttf'])
+    ->name('certificate-fonts');
 Route::middleware('auth')->get('/reports/events/{event}/activity-report/preview', [EventActivityReportController::class, 'preview'])
     ->name('reports.events.activity.preview');
 Route::middleware('auth')->get('/reports/events/{event}/activity-report/download', [EventActivityReportController::class, 'download'])

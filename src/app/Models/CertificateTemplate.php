@@ -27,6 +27,18 @@ class CertificateTemplate extends Model
     }
 
     /**
+     * Ketebalan huruf yang benar-benar tercetak. Font PDF (DejaVu Sans di dompdf) hanya punya Normal (400)
+     * dan Bold (700); nilai lain (mis. 600/800) membuat dompdf jatuh ke font serif cadangan.
+     * Dipakai PDF dan Studio Sertifikat agar tampilannya sama.
+     */
+    public static function printedFontWeight(mixed $weight): int
+    {
+        $weight = is_numeric($weight) ? (int) $weight : (strtolower((string) $weight) === 'bold' ? 700 : 400);
+
+        return $weight >= 600 ? 700 : 400;
+    }
+
+    /**
      * Salin desain (kanvas, background, elemen) menjadi template baru yang bisa diedit tanpa mengubah aslinya.
      * File background/gambar dipakai bersama karena template tidak menghapus file saat dihapus.
      * Salinan tidak pernah menjadi default dan tidak terikat ke event.
@@ -58,6 +70,24 @@ class CertificateTemplate extends Model
         }
 
         return $candidate;
+    }
+
+    /**
+     * Mitra untuk pratinjau desain (Studio & tombol Preview): logo mitra sertifikat dari event yang memakai
+     * desain ini, atau mitra aktif bila belum ada event yang memakainya.
+     */
+    public function previewPartners(): \Illuminate\Support\Collection
+    {
+        $event = LearningEvent::query()
+            ->where(fn ($query) => $query
+                ->where('certificate_template_id', $this->id)
+                ->orWhere('tutor_certificate_template_id', $this->id))
+            ->with('certificatePartners')
+            ->first();
+
+        return $event
+            ? $event->certificatePartners
+            : Partner::query()->where('status', 'active')->limit(6)->get();
     }
 
     public function learningEvent(): BelongsTo

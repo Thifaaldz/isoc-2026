@@ -37,6 +37,9 @@ class CertificateDesignStudio extends Page
 
     public array $elementImageUploads = [];
 
+    /** Tampilan cetak: sembunyikan garis bantu & label agar kanvas terlihat persis seperti PDF. */
+    public bool $printView = false;
+
     public function mount(): void
     {
         $this->templateId ??= CertificateTemplate::query()
@@ -218,22 +221,10 @@ class CertificateDesignStudio extends Page
 
     public function eventPartnerLogoUrls(): array
     {
-        $template = $this->template();
-        $event = $template
-            ? LearningEvent::query()
-                ->where(fn ($query) => $query
-                    ->where('certificate_template_id', $template->id)
-                    ->orWhere('tutor_certificate_template_id', $template->id))
-                ->with('certificatePartners')
-                ->first()
-            : null;
-
-        $partners = $event
-            ? $event->certificatePartners->where('status', 'active')
-            : Partner::query()->where('status', 'active')->limit(6)->get();
-
-        return $partners
-            ->map(fn (Partner $partner) => $this->imageUrl($partner->logoSource()) ?: asset('images/sena-symbol.png'))
+        // Sumber mitra sama dengan tombol Preview PDF; PDF hanya mencetak mitra berstatus aktif.
+        return ($this->template()?->previewPartners() ?? collect())
+            ->where('status', 'active')
+            ->map(fn (Partner $partner) => $this->imageUrl($partner->logoSource()) ?: asset('images/sena-logo.png'))
             ->filter()
             ->values()
             ->all();
@@ -244,31 +235,61 @@ class CertificateDesignStudio extends Page
         return $this->templateId ? CertificateTemplate::query()->find($this->templateId) : null;
     }
 
+    /** Isi contoh sama persis dengan tombol Preview PDF (CertificateTemplatePreviewController). */
     public function previewValue(array $element): string
     {
-        return match ($element['type'] ?? 'custom_text') {
+        $date = now()->translatedFormat('d F Y');
+        $values = [
             'participant_name' => 'Nama Peserta',
-            'event_title' => 'Nama Event / Seminar',
-            'certificate_number' => 'DSC/2026/0001',
-            'issued_date' => now()->format('d F Y'),
-            'school_name' => 'Nama Sekolah',
-            'class_name' => 'Kelas X',
+            'event_title' => 'Nama Kegiatan / Seminar',
+            'certificate_number' => $this->previewNumber(),
+            'issued_date' => $date,
+            'school_name' => 'Nama Sekolah / Instansi',
+            'class_name' => 'Kelas / Peran',
             'tutor_name' => 'Nama Tutor',
             'tutor_institution' => 'Lembaga Tutor',
             'organizer_name' => 'Sena',
-            'signature_line' => '________________________',
-            default => strtr($element['content'] ?? 'Tulisan bebas', [
-                '{{participant_name}}' => 'Nama Peserta',
-                '{{event_title}}' => 'Nama Event / Seminar',
-                '{{certificate_number}}' => 'DSC/2026/0001',
-                '{{issued_date}}' => now()->format('d F Y'),
-                '{{school_name}}' => 'Nama Sekolah',
-                '{{class_name}}' => 'Kelas X',
-                '{{tutor_name}}' => 'Nama Tutor',
-                '{{tutor_institution}}' => 'Lembaga Tutor',
-                '{{organizer_name}}' => 'Sena',
-            ]),
-        };
+        ];
+        $type = $element['type'] ?? 'custom_text';
+
+        if (isset($values[$type])) {
+            return $values[$type];
+        }
+
+        if ($type === 'signature_line') {
+            return '________________________';
+        }
+
+        return strtr((string) ($element['content'] ?? 'Tulisan bebas'), [
+            ...collect($values)->mapWithKeys(fn (string $value, string $key) => ['{{' . $key . '}}' => $value])->all(),
+            '{{event_date}}' => $date,
+            '{{competency_title}}' => 'PESERTA LITERASI DIGITAL SAFETY CHAMPIONS',
+        ]);
+    }
+
+    public function previewNumber(): string
+    {
+        return 'PREVIEW/' . str_pad((string) $this->templateId, 4, '0', STR_PAD_LEFT);
+    }
+
+    /** Contoh tautan & QR verifikasi, sama seperti yang dicetak di bawah sertifikat. */
+    public function previewVerifyUrl(): string
+    {
+        return route('certificate.verify', $this->previewNumber());
+    }
+
+    public function previewQrCode(): ?string
+    {
+        try {
+            return (new \chillerlan\QRCode\QRCode(new \chillerlan\QRCode\QROptions([
+                'outputType' => \chillerlan\QRCode\Output\QROutputInterface::GDIMAGE_PNG,
+                'scale' => 6,
+                'quietzoneSize' => 1,
+                'outputBase64' => true,
+            ])))->render($this->previewVerifyUrl());
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     public function imageUrl(mixed $path): ?string
