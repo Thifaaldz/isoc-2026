@@ -25,7 +25,7 @@ class EnsureTutorTrainingCompleted
             'filament.tutor.pages.preview-materi',
             // Tutor bisa mendaftar event dulu lalu mengerjakan ToT untuk event tersebut.
             'filament.tutor.pages.daftar-event',
-            // Sertifikat tutor bisa dicetak tanpa syarat ToT.
+            // Halaman sertifikat tutor tetap terbuka; syarat cetak (mis. ToT) diatur per event.
             'filament.tutor.pages.sertifikat-tutor',
             // Profil berisi cetak sertifikat dan perbaikan nama/instansi di sertifikat.
             'filament.tutor.pages.profile',

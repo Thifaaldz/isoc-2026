@@ -14,7 +14,7 @@
             </p>
         @elseif (empty($certificates))
             <p class="text-sm text-gray-600 dark:text-gray-300">
-                {{ $role === \App\Enums\UserRole::Peserta ? 'Belum ada sertifikat yang terbit. Sertifikat terbit setelah Pre-Test, Post-Test, dan link s.id selesai.' : 'Belum ada event untuk sertifikat Anda.' }}
+                {{ $role === \App\Enums\UserRole::Peserta ? 'Belum ada sertifikat yang terbit. Sertifikat terbit setelah syarat wajib cetak sertifikat event terpenuhi.' : 'Belum ada event untuk sertifikat Anda.' }}
             </p>
         @else
             <div style="overflow-x: auto;">

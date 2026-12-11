@@ -6,7 +6,7 @@
 
     <x-filament::section>
         <x-slot name="heading">Form Sertifikat Tutor</x-slot>
-        <x-slot name="description">Pilih event yang kamu dampingi, lalu pratinjau atau unduh sertifikat tutor. Sertifikat bisa langsung dicetak tanpa syarat.</x-slot>
+        <x-slot name="description">Pilih event yang kamu dampingi, lalu pratinjau atau unduh sertifikat tutor. Sertifikat bisa dicetak setelah syarat wajib event terpenuhi.</x-slot>
 
         @if ($this->events->isEmpty())
             <p class="text-sm text-gray-600 dark:text-gray-300">
@@ -38,6 +38,17 @@
 
                     <p class="text-xs text-gray-500">Nama atau instansi salah? Perbaiki dulu di <a href="{{ \App\Filament\Pages\Profile::getUrl() }}" class="font-semibold text-primary-600 hover:underline">Profil Saya</a>, lalu cetak ulang.</p>
 
+                    @php($check = $this->certificateCheck())
+                    @if (! $check['eligible'])
+                        <div class="rounded-lg p-4 text-sm" style="background-color: rgba(var(--warning-400), 0.12); color: rgb(var(--warning-700));">
+                            <div class="font-semibold">Sertifikat belum bisa dicetak.</div>
+                            <ul class="mt-2 list-disc space-y-1 pl-5">
+                                @foreach ($check['notes'] as $note)
+                                    <li>{{ $note }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @else
                     <div style="display: flex; flex-wrap: wrap; gap: 10px;">
                         <x-filament::button tag="a" :href="route('tutor-certificates.preview', $event)" target="_blank" icon="heroicon-o-eye" color="gray">
                             Pratinjau
@@ -46,6 +57,7 @@
                             Unduh Sertifikat (PDF)
                         </x-filament::button>
                     </div>
+                    @endif
                 @endif
             </div>
         @endif

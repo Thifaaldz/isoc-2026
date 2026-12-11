@@ -4,9 +4,11 @@ namespace App\Services;
 
 use App\Enums\UserRole;
 use App\Http\Controllers\TutorSignatureVerificationController;
+use App\Models\Attendance;
 use App\Models\Certificate;
 use App\Models\CertificateTemplate;
 use App\Models\LearningEvent;
+use App\Models\TotAssessment;
 use App\Models\Tutor;
 use App\Models\User;
 use App\Support\SpeakerCertificates;
@@ -15,7 +17,8 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 
 /**
- * Sertifikat tutor per event: bisa dicetak tanpa syarat oleh tutor yang ditugaskan di event.
+ * Sertifikat tutor per event: dicetak oleh tutor yang ditugaskan di event setelah syarat wajib
+ * yang dicentang di event terpenuhi (tanpa centang = tanpa syarat).
  * Tidak disimpan di tabel certificates; PDF memakai template sertifikat tutor milik event,
  * dan QR mengarah ke verifikasi tutor bertanda tangan (signed URL).
  */
@@ -27,6 +30,41 @@ class TutorCertificateService
         'isRemoteEnabled' => true,
         'isHtml5ParserEnabled' => true,
     ];
+
+    /**
+     * Syarat cetak sertifikat tutor sesuai centang di event: lulus ToT dan/atau absensi hadir.
+     *
+     * @return array{eligible: bool, notes: array<int, string>}
+     */
+    public function check(LearningEvent $event, Tutor $tutor): array
+    {
+        $required = $event->tutorCertificateRequirements();
+        $notes = [];
+
+        if (in_array('tot', $required, true) && ! $this->passedTot($event, $tutor)) {
+            $notes[] = 'ToT belum lulus (Post-Test ToT harus bernilai 100).';
+        }
+
+        if (in_array('attendance', $required, true) && ! Attendance::query()
+            ->where('learning_event_id', $event->id)
+            ->where('tutor_id', $tutor->id)
+            ->where('status', 'hadir')
+            ->exists()) {
+            $notes[] = 'Absensi hadir tutor di event ini belum tercatat.';
+        }
+
+        return ['eligible' => $notes === [], 'notes' => $notes];
+    }
+
+    /** Lulus ToT: nilai ToT event ini 100, atau tutor sudah ditandai lulus ToT. */
+    private function passedTot(LearningEvent $event, Tutor $tutor): bool
+    {
+        return (bool) $tutor->tot_completed || TotAssessment::query()
+            ->where('learning_event_id', $event->id)
+            ->where('tutor_id', $tutor->id)
+            ->where('is_perfect', true)
+            ->exists();
+    }
 
     /** Event tempat tutor ditugaskan (pendaftaran yang belum divalidasi tidak termasuk) atau diberi sertifikat manual. */
     public function events(Tutor $tutor): Collection

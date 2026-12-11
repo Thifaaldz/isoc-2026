@@ -38,6 +38,12 @@
                 <x-filament::button wire:click="saveDesign" icon="heroicon-o-check">
                     Simpan Desain
                 </x-filament::button>
+
+                @if ($this->templateId)
+                    <x-filament::button wire:click="duplicateDesign" wire:confirm="Duplikat desain ini menjadi desain baru? Desain asli tidak berubah." icon="heroicon-o-document-duplicate" color="gray">
+                        Duplikat
+                    </x-filament::button>
+                @endif
             </div>
         </div>
 

@@ -523,7 +523,9 @@ class Profile extends Page implements HasForms
 
         $service = app(TutorCertificateService::class);
 
+        // Hanya event yang syarat wajib cetak sertifikat tutornya sudah terpenuhi.
         return $service->events($tutor)
+            ->filter(fn (LearningEvent $event) => $service->check($event, $tutor)['eligible'])
             ->map(fn (LearningEvent $event) => $this->certificateRow($event, 'Narasumber', $service->number($event, $tutor), route('tutor-certificates.preview', $event), route('tutor-certificates.download', $event)))
             ->values()
             ->all();

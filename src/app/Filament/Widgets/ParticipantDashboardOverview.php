@@ -13,6 +13,7 @@ use App\Models\MicrositePractice;
 use App\Models\Evidence;
 use App\Models\LearningEvent;
 use App\Services\CertificateEligibilityService;
+use App\Support\CertificateRequirements;
 use App\Services\EventAttendanceService;
 use App\Services\EventEnrollmentService;
 use Filament\Widgets\Widget;
@@ -171,10 +172,11 @@ class ParticipantDashboardOverview extends Widget
         $totalSteps = max(1, 1 + $quizIds->count() + 1 + 1);
         $doneSteps = ($preDone ? 1 : 0) + $quizDone + ($postDone ? 1 : 0) + ($micrositeDone ? 1 : 0);
 
-        // Semua bukti oke (pre-test, kuis modul, post-test, microsite valid): sertifikat terbit dan tampil di dashboard.
+        // Event yang syaratnya diatur di form: sertifikat terbit begitu syarat yang dicentang terpenuhi.
+        // Event lama (belum diatur): tetap seperti semula, dicek setelah pre-test, kuis modul, post-test, dan microsite selesai.
         $certificateUrl = null;
 
-        if ($doneSteps >= $totalSteps) {
+        if (CertificateRequirements::isConfigured($event) || $doneSteps >= $totalSteps) {
             $certificate = app(CertificateEligibilityService::class)->ensureCertificate($participant, $event);
             $certificateUrl = $certificate->isIssued() ? route('certificates.preview-pdf', $certificate) : null;
         }

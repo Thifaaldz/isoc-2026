@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\SystemProofGenerator;
+use App\Support\CertificateRequirements;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -34,6 +35,18 @@ class LearningEvent extends Model
             'rundown_items' => 'array',
             'evidence_checklist' => 'array',
         ];
+    }
+
+    /** Syarat sertifikat peserta yang aktif (lihat CertificateRequirements). */
+    public function participantCertificateRequirements(): array
+    {
+        return CertificateRequirements::participant($this);
+    }
+
+    /** Syarat sertifikat tutor yang aktif (lihat CertificateRequirements). */
+    public function tutorCertificateRequirements(): array
+    {
+        return CertificateRequirements::tutor($this);
     }
 
     public function school(): BelongsTo

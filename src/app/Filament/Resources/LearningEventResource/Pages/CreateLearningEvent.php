@@ -33,6 +33,7 @@ class CreateLearningEvent extends CreateRecord
     protected function afterCreate(): void
     {
         LearningEventResource::syncCertificatePartners($this->record, (array) ($this->data['certificate_partner_ids'] ?? []));
+        LearningEventResource::syncCertificateRequirements($this->record, $this->data);
 
         // Rundown TOR sudah disusun (dan mungkin disesuaikan) di wizard, jadi tidak ditimpa.
         app(ModuleTemplateApplier::class)->applyToEvent($this->record, regenerateRundown: blank($this->record->rundown_items));

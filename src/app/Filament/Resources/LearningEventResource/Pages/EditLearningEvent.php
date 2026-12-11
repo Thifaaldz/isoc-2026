@@ -43,6 +43,7 @@ class EditLearningEvent extends EditRecord
     protected function afterSave(): void
     {
         LearningEventResource::syncCertificatePartners($this->record, (array) ($this->data['certificate_partner_ids'] ?? []));
+        LearningEventResource::syncCertificateRequirements($this->record, $this->data);
 
         if ($this->record->wasChanged(['module_template_id', 'selected_meeting_ids'])) {
             app(ModuleTemplateApplier::class)->applyToEvent($this->record);

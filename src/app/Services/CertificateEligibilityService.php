@@ -12,7 +12,8 @@ use App\Models\Participant;
 class CertificateEligibilityService
 {
     /**
-     * Syarat sertifikat peserta: Pre-Test, Post-Test, dan link s.id/microsite.
+     * Syarat sertifikat peserta mengikuti centang "Syarat wajib cetak sertifikat" di event
+     * (Pre-Test, Post-Test, absensi hadir, link s.id/microsite, join grup WhatsApp, follow Instagram ISOC). Syarat yang tidak dicentang dilewati.
      * Bila terpenuhi sertifikat langsung terbit tanpa cek eligibility oleh Admin RTIK.
      *
      * @return array{eligible: bool, notes: array<int, string>}
@@ -23,24 +24,35 @@ class CertificateEligibilityService
             return ['eligible' => false, 'notes' => ['Event belum ditentukan.']];
         }
 
+        $required = $event->participantCertificateRequirements();
         $notes = [];
 
-        if (! $this->hasAttempt($participant, $event, 'pre')) {
+        if (in_array('pre_test', $required, true) && ! $this->hasAttempt($participant, $event, 'pre')) {
             $notes[] = 'Pre-test belum selesai.';
         }
 
-        if (! $this->hasAttempt($participant, $event, 'post')) {
+        if (in_array('post_test', $required, true) && ! $this->hasAttempt($participant, $event, 'post')) {
             $notes[] = 'Post-test belum selesai.';
         }
 
-        $hasMicrosite = MicrositePractice::query()
+        if (in_array('attendance', $required, true) && ! app(EventAttendanceService::class)->hasCheckedIn($participant, $event)) {
+            $notes[] = 'Absensi hadir belum tercatat.';
+        }
+
+        if (in_array('microsite', $required, true) && ! MicrositePractice::query()
             ->where('participant_id', $participant->id)
             ->where('learning_event_id', $event->id)
             ->whereNotNull('sid_url')
-            ->exists();
-
-        if (! $hasMicrosite) {
+            ->exists()) {
             $notes[] = 'Link s.id / microsite belum diisi.';
+        }
+
+        if (in_array('whatsapp_group', $required, true) && ! $participant->joined_wag) {
+            $notes[] = 'Belum join grup WhatsApp.';
+        }
+
+        if (in_array('instagram', $required, true) && ! $participant->followed_instagram) {
+            $notes[] = 'Belum follow Instagram ISOC.';
         }
 
         return [

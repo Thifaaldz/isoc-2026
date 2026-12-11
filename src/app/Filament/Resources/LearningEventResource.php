@@ -11,6 +11,7 @@ use App\Filament\Support\SchoolLocationFields;
 use App\Models\Evidence;
 use App\Models\CertificateTemplate;
 use App\Models\LearningEvent;
+use App\Support\CertificateRequirements;
 use App\Models\LearningMeeting;
 use App\Support\EvidenceTemplate;
 use App\Support\TermChecklistTemplate;
@@ -300,6 +301,34 @@ class LearningEventResource extends Resource
                             ->searchable()
                             ->preload()
                             ->nullable(),
+                        Forms\Components\CheckboxList::make('certificate_requirements_participant')
+                            ->label('Syarat wajib cetak sertifikat peserta')
+                            ->helperText('Hanya syarat yang dicentang yang wajib dipenuhi peserta sebelum sertifikat bisa dicetak. Kosongkan semua bila sertifikat peserta boleh dicetak tanpa syarat.')
+                            ->options(CertificateRequirements::PARTICIPANT)
+                            ->default(CertificateRequirements::PARTICIPANT_DEFAULT)
+                            ->afterStateHydrated(function (Forms\Components\CheckboxList $component, ?LearningEvent $record): void {
+                                if ($record?->exists) {
+                                    $component->state(CertificateRequirements::participant($record));
+                                }
+                            })
+                            ->dehydrated(false)
+                            ->bulkToggleable()
+                            ->columns(2)
+                            ->columnSpanFull(),
+                        Forms\Components\CheckboxList::make('certificate_requirements_tutor')
+                            ->label('Syarat wajib cetak sertifikat tutor')
+                            ->helperText('Hanya syarat yang dicentang yang wajib dipenuhi tutor sebelum mencetak sertifikat narasumbernya. Kosongkan semua bila tutor boleh mencetak tanpa syarat.')
+                            ->options(CertificateRequirements::TUTOR)
+                            ->default([])
+                            ->afterStateHydrated(function (Forms\Components\CheckboxList $component, ?LearningEvent $record): void {
+                                if ($record?->exists) {
+                                    $component->state(CertificateRequirements::tutor($record));
+                                }
+                            })
+                            ->dehydrated(false)
+                            ->bulkToggleable()
+                            ->columns(2)
+                            ->columnSpanFull(),
                         Forms\Components\DateTimePicker::make('starts_at')
                             ->label('Tanggal & Jam Mulai')
                             ->seconds(false)
@@ -1501,6 +1530,15 @@ class LearningEventResource extends Resource
     }
 
     /** Simpan centang "logo di sertifikat" ke pivot mitra event. */
+    public static function syncCertificateRequirements(LearningEvent $event, array $data): void
+    {
+        CertificateRequirements::save(
+            $event,
+            (array) ($data['certificate_requirements_participant'] ?? []),
+            (array) ($data['certificate_requirements_tutor'] ?? []),
+        );
+    }
+
     public static function syncCertificatePartners(LearningEvent $event, array $checkedPartnerIds): void
     {
         $checked = array_map('intval', $checkedPartnerIds);

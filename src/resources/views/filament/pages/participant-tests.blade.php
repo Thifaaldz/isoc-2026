@@ -185,7 +185,7 @@
                                 @forelse($this->certificateNotes as $note)
                                     <li>{{ $note }}</li>
                                 @empty
-                                    <li>Selesaikan pre-test, post-test, dan isi link s.id terlebih dahulu.</li>
+                                    <li>Selesaikan syarat sertifikat event ini terlebih dahulu.</li>
                                 @endforelse
                             </ul>
                         </div>

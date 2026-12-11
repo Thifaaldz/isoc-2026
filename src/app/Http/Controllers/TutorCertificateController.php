@@ -141,6 +141,9 @@ class TutorCertificateController
 
         abort_unless($tutor && $this->certificates->tutors($event)->contains('id', $tutor->id), 403, 'Sertifikat tutor hanya untuk tutor yang ditugaskan di event ini.');
 
+        $check = $this->certificates->check($event, $tutor);
+        abort_unless($check['eligible'], 403, 'Sertifikat belum bisa dicetak. ' . implode(' ', $check['notes']));
+
         return $tutor->loadMissing(['user', 'school']);
     }
 }

@@ -153,6 +153,26 @@ class CertificateDesignStudio extends Page
             ->send();
     }
 
+    /** Duplikat desain yang sedang dibuka (termasuk perubahan yang belum disimpan) lalu buka salinannya. */
+    public function duplicateDesign(): void
+    {
+        $template = $this->template();
+
+        if (! $template) {
+            return;
+        }
+
+        $copy = $template->duplicate($this->elements);
+        $this->templateId = $copy->id;
+        $this->loadTemplate();
+
+        Notification::make()
+            ->title('Desain sertifikat berhasil diduplikat')
+            ->body("Sekarang kamu mengedit salinan \"{$copy->name}\". Desain asli tidak berubah.")
+            ->success()
+            ->send();
+    }
+
     public function templateOptions(): array
     {
         return CertificateTemplate::query()

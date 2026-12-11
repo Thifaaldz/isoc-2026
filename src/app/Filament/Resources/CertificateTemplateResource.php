@@ -9,6 +9,7 @@ use App\Filament\Resources\CertificateTemplateResource\Pages;
 use App\Models\CertificateTemplate;
 use Filament\Forms;
 use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -211,6 +212,28 @@ class CertificateTemplateResource extends Resource
                     ->icon('heroicon-o-eye')
                     ->url(fn (CertificateTemplate $record): string => route('certificate-templates.preview-pdf', $record))
                     ->openUrlInNewTab(),
+                Tables\Actions\Action::make('duplicate')
+                    ->label('Duplikat')
+                    ->icon('heroicon-o-document-duplicate')
+                    ->color('gray')
+                    ->requiresConfirmation()
+                    ->modalHeading('Duplikat desain sertifikat')
+                    ->modalDescription(fn (CertificateTemplate $record): string => "Salin desain \"{$record->name}\" menjadi desain baru. Desain asli tidak berubah.")
+                    ->modalSubmitActionLabel('Duplikat')
+                    ->action(function (CertificateTemplate $record): void {
+                        $copy = $record->duplicate();
+
+                        Notification::make()
+                            ->title('Desain sertifikat berhasil diduplikat')
+                            ->body("Salinan tersimpan sebagai \"{$copy->name}\".")
+                            ->success()
+                            ->actions([
+                                \Filament\Notifications\Actions\Action::make('studio')
+                                    ->label('Buka di Studio')
+                                    ->url(route('filament.' . Filament::getCurrentPanel()->getId() . '.pages.certificate-design-studio', ['templateId' => $copy->id])),
+                            ])
+                            ->send();
+                    }),
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make(),
             ])
