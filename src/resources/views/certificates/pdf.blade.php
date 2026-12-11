@@ -45,6 +45,9 @@
         }
     }
 
+    // Halaman 2 (lampiran modul & JP) hanya untuk peserta, dan bisa dimatikan per event di form event.
+    $showTranscript = ! $holder && (! $event?->exists || \App\Support\CertificateRequirements::showTranscript($event));
+
     // Lampiran halaman 2: JP (jam pelajaran) dihitung dari lama waktu tiap modul, 1 JP = 45 menit.
     $minutesPerJp = 45;
     $formatJp = fn (float $jp): string => rtrim(rtrim(number_format($jp, 2, ',', '.'), '0'), ',');
@@ -502,8 +505,8 @@
     </style>
 </head>
 <body>
-    {{-- Sertifikat tutor hanya halaman depan, tanpa lampiran modul dan JP. --}}
-    <section class="page {{ $holder ? '' : 'page-1' }}">
+    {{-- Sertifikat tutor (dan peserta bila lampiran dimatikan di event) hanya halaman depan. --}}
+    <section class="page {{ $showTranscript ? 'page-1' : '' }}">
         @if ($templateImageSrc)
             <img class="template-bg" src="{{ $templateImageSrc }}" alt="">
         @endif
@@ -573,7 +576,7 @@
         @endif
     </section>
 
-    @unless ($holder)
+    @if ($showTranscript)
     <section class="page page-2">
         <div class="side-pattern left">
             @for ($i = 0; $i < 19; $i++)
@@ -649,6 +652,6 @@
             @endif
         </div>
     </section>
-    @endunless
+    @endif
 </body>
 </html>

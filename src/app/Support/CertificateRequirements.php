@@ -8,7 +8,7 @@ use App\Models\SiteSetting;
 /**
  * Syarat wajib cetak sertifikat per event (dicentang di form event).
  * Disimpan sebagai JSON di site_settings (tanpa kolom/tabel baru) dengan key
- * "certificate_requirements.{id event}": {"participant": [...], "tutor": [...]}.
+ * "certificate_requirements.{id event}": {"participant": [...], "tutor": [...], "show_transcript": bool}.
  * Event yang belum pernah diatur memakai syarat bawaan (sama dengan aturan lama):
  * peserta Pre-Test, Post-Test, dan link s.id; tutor tanpa syarat.
  */
@@ -53,11 +53,18 @@ class CertificateRequirements
         return static::stored($event) !== null;
     }
 
-    public static function save(LearningEvent|int $event, array $participant, array $tutor): void
+    /** Halaman 2 sertifikat peserta (lampiran modul & JP) ditampilkan; event yang belum diatur = tampil. */
+    public static function showTranscript(LearningEvent|int $event): bool
+    {
+        return (bool) (static::stored($event)['show_transcript'] ?? true);
+    }
+
+    public static function save(LearningEvent|int $event, array $participant, array $tutor, bool $showTranscript = true): void
     {
         $value = [
             'participant' => array_values(array_intersect(array_keys(self::PARTICIPANT), $participant)),
             'tutor' => array_values(array_intersect(array_keys(self::TUTOR), $tutor)),
+            'show_transcript' => $showTranscript,
         ];
 
         SiteSetting::putValue(self::KEY_PREFIX . static::id($event), $value);

@@ -64,3 +64,18 @@ test('join grup WhatsApp dan follow Instagram ISOC bisa dijadikan syarat sertifi
     $participant->update(['joined_wag' => true, 'followed_instagram' => true]);
     expect($service->ensureCertificate($participant->fresh(), $event)->isIssued())->toBeTrue();
 });
+
+test('halaman 2 sertifikat peserta (lampiran Modul & JP) bisa dimatikan per event', function () {
+    $event = makeEvent();
+    $participant = enrol($event);
+    completeLearning($event, $participant);
+    $certificate = makeCertificate($event, $participant, ['status' => 'issued', 'issued_at' => now(), 'eligibility_status' => 'eligible']);
+    $pages = fn () => preg_match_all('/\/Type\s*\/Page[^s]/', $this->actingAs($participant->user)->get(route('certificates.download-pdf', $certificate))->assertOk()->getContent());
+
+    // Event lama (belum diatur): tetap 2 halaman seperti sebelumnya.
+    expect(CertificateRequirements::showTranscript($event))->toBeTrue()
+        ->and($pages())->toBe(2);
+
+    CertificateRequirements::save($event, CertificateRequirements::PARTICIPANT_DEFAULT, [], showTranscript: false);
+    expect($pages())->toBe(1);
+});

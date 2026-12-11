@@ -315,6 +315,17 @@ class LearningEventResource extends Resource
                             ->bulkToggleable()
                             ->columns(2)
                             ->columnSpanFull(),
+                        Forms\Components\Checkbox::make('certificate_show_transcript')
+                            ->label('Tampilkan halaman 2 sertifikat peserta (lembar lampiran Modul & JP)')
+                            ->helperText('Bila tidak dicentang, sertifikat peserta hanya dicetak 1 halaman.')
+                            ->default(true)
+                            ->afterStateHydrated(function (Forms\Components\Checkbox $component, ?LearningEvent $record): void {
+                                if ($record?->exists) {
+                                    $component->state(CertificateRequirements::showTranscript($record));
+                                }
+                            })
+                            ->dehydrated(false)
+                            ->columnSpanFull(),
                         Forms\Components\CheckboxList::make('certificate_requirements_tutor')
                             ->label('Syarat wajib cetak sertifikat tutor')
                             ->helperText('Hanya syarat yang dicentang yang wajib dipenuhi tutor sebelum mencetak sertifikat narasumbernya. Kosongkan semua bila tutor boleh mencetak tanpa syarat.')
@@ -1536,6 +1547,7 @@ class LearningEventResource extends Resource
             $event,
             (array) ($data['certificate_requirements_participant'] ?? []),
             (array) ($data['certificate_requirements_tutor'] ?? []),
+            (bool) ($data['certificate_show_transcript'] ?? true),
         );
     }
 
