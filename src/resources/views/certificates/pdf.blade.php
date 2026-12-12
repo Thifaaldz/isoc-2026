@@ -290,23 +290,16 @@
             position: absolute;
             z-index: 5;
         }
-        .event-partner-logos {
-            border-collapse: collapse;
+        .event-partner-logo {
             position: absolute;
-            table-layout: fixed;
             z-index: 5;
         }
-        .event-partner-logos td,
-        .partner-logo-row td {
-            border: 0;
-            padding: 0 1.3mm;
-            text-align: center;
-            vertical-align: middle;
-        }
         .partner-logo-row {
-            border-collapse: collapse;
-            table-layout: fixed;
-            width: auto;
+            margin: 0 auto;
+            position: relative;
+        }
+        .partner-logo-row img {
+            position: absolute;
         }
         .template-text-element {
             line-height: 1.25;
@@ -539,18 +532,15 @@
                         // Logo disusun satu baris; skala per mitra dari Studio, baris diperkecil merata bila melebihi kotak.
                         $logoRow = $partnerLogoRow($element, $widthMm, $heightMm);
                     @endphp
-                    <table
-                        class="event-partner-logos"
-                        style="left: {{ $x }}mm; top: {{ $y + $logoRow['offset_y'] }}mm; width: {{ $logoRow['width'] }}mm; height: {{ $logoRow['row_height'] }}mm;"
-                    >
-                        <tr>
-                            @foreach ($logoRow['cells'] as $logo)
-                                <td style="width: {{ $logo['content'] }}mm; height: {{ $logoRow['row_height'] }}mm; padding: 0 {{ $logo['right'] }}mm 0 {{ $logo['left'] }}mm;">
-                                    <img src="{{ $logo['src'] }}" alt="" style="width: {{ $logo['width'] }}mm; height: {{ $logo['height'] }}mm;">
-                                </td>
-                            @endforeach
-                        </tr>
-                    </table>
+                    {{-- Tiap logo diletakkan absolut per mm (bukan tabel) agar lebar & jarak per logo persis seperti Studio. --}}
+                    @foreach ($logoRow['cells'] as $logo)
+                        <img
+                            class="event-partner-logo"
+                            src="{{ $logo['src'] }}"
+                            alt=""
+                            style="left: {{ round($x + $logo['x'], 2) }}mm; top: {{ round($y + $logoRow['offset_y'] + $logo['y'], 2) }}mm; width: {{ $logo['width'] }}mm; height: {{ $logo['height'] }}mm;"
+                        >
+                    @endforeach
                 @endif
             @elseif ($type === 'white_box')
                 <div
@@ -607,15 +597,11 @@
                         // Baris logo sama dengan halaman 1 (termasuk skala per mitra): slot maksimal 32mm, tinggi 24mm, di tengah.
                         $pageTwoLogoRow = $partnerLogoRow($partnerLogoElement ?? [], 251, 24);
                     @endphp
-                    <table class="partner-logo-row" style="margin: 0 auto;">
-                        <tr>
-                            @foreach ($pageTwoLogoRow['cells'] as $logo)
-                                <td style="width: {{ $logo['content'] }}mm; height: {{ $pageTwoLogoRow['row_height'] }}mm; padding: 0 {{ $logo['right'] }}mm 0 {{ $logo['left'] }}mm;">
-                                    <img src="{{ $logo['src'] }}" alt="" style="width: {{ $logo['width'] }}mm; height: {{ $logo['height'] }}mm;">
-                                </td>
-                            @endforeach
-                        </tr>
-                    </table>
+                    <div class="partner-logo-row" style="width: {{ $pageTwoLogoRow['width'] }}mm; height: {{ $pageTwoLogoRow['row_height'] }}mm;">
+                        @foreach ($pageTwoLogoRow['cells'] as $logo)
+                            <img src="{{ $logo['src'] }}" alt="" style="left: {{ $logo['x'] }}mm; top: {{ $logo['y'] }}mm; width: {{ $logo['width'] }}mm; height: {{ $logo['height'] }}mm;">
+                        @endforeach
+                    </div>
                 @endif
                 <h1>{{ $eventTitle }}</h1>
                 <div class="meta">

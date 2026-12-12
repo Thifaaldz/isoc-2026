@@ -71,7 +71,7 @@ class CertificateLogoRow
 
     /**
      * @param  list<array{ratio: float, scale?: float, left?: float, right?: float, tight?: bool}>  $logos  ratio = lebar/tinggi gambar, scale = 1.0 untuk 100%, left/right = jarak (mm), tight = jarak dari tepi gambar
-     * @return array{cells: list<array{width: float, height: float, content: float, left: float, right: float, cell: float}>, width: float, row_height: float, offset_y: float}
+     * @return array{cells: list<array{width: float, height: float, content: float, left: float, right: float, cell: float, x: float, y: float}>, width: float, row_height: float, offset_y: float}
      */
     public static function layout(array $logos, float $boxWidthMm, float $boxHeightMm, float $gapMm = self::GAP_MM): array
     {
@@ -106,6 +106,16 @@ class CertificateLogoRow
         }, $cells);
 
         $rowHeight = max($boxHeightMm, ...array_column($cells, 'height') ?: [0]);
+
+        // Posisi gambar (mm) dari kiri-atas baris: dipakai PDF yang menempatkan logo secara absolut,
+        // karena dompdf membagi rata lebar kolom tabel dan tidak mengikuti lebar per sel.
+        $cursor = 0.0;
+
+        foreach ($cells as $i => $cell) {
+            $cells[$i]['x'] = round($cursor + $cell['left'] + ($cell['content'] - $cell['width']) / 2, 2);
+            $cells[$i]['y'] = round(($rowHeight - $cell['height']) / 2, 2);
+            $cursor += $cell['cell'];
+        }
 
         return [
             'cells' => $cells,
