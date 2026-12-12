@@ -61,7 +61,7 @@ class EventCatalog extends Page
             ->label('Ikuti Event')
             ->icon('heroicon-o-user-plus')
             ->modalHeading(fn (array $arguments) => 'Ikuti: ' . ($this->findEvent($arguments)?->title ?? 'Event'))
-            ->modalDescription('Setelah terdaftar, lengkapi bukti dukung (follow Instagram dan join WhatsApp Group) di Dashboard untuk membuka modul dan tes.')
+            ->modalDescription('Setelah terdaftar, modul, tes, rundown, dan absensi langsung bisa diakses dari Dashboard.')
             ->modalSubmitActionLabel('Ikuti Event')
             ->form(fn (array $arguments) => [
                 Forms\Components\Checkbox::make('consent')

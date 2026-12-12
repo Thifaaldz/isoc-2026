@@ -6,6 +6,8 @@
 @php
     $isGeneralEvent = ($event->audience_type ?? 'school') === 'general';
     $defaultParticipantCategory = old('participant_category', $isGeneralEvent ? 'umum' : 'pelajar');
+    // Event tanpa lokasi (mis. webinar umum): pelajar mengisi asal sekolah sendiri.
+    $hasEventSchool = (bool) $learningEvent?->school_id;
 @endphp
 <section class="bg-navy relative overflow-hidden">
     <div class="max-w-7xl mx-auto px-6 lg:px-8 py-16 lg:py-20">
@@ -70,6 +72,7 @@
                 class="p-8 space-y-6"
                 x-data="{
                     category: @js($defaultParticipantCategory),
+                    hasEventSchool: @js($hasEventSchool),
                     identityLabel() {
                         return { pelajar: 'NISN', mahasiswa: 'NIM' }[this.category] || 'Nomor Identitas';
                     },
@@ -83,8 +86,11 @@
                         return this.category === 'pelajar';
                     },
                     needsOrganization() {
-                        // Pelajar: asal sekolah otomatis dari lokasi event.
-                        return this.category !== 'pelajar';
+                        // Pelajar: asal sekolah otomatis dari lokasi event; tanpa lokasi, diisi sendiri.
+                        return this.category !== 'pelajar' || ! this.hasEventSchool;
+                    },
+                    organizationRequired() {
+                        return this.category === 'pelajar' && ! this.hasEventSchool;
                     },
                     organizationLabel() {
                         return this.category === 'pelajar' ? 'Nama Sekolah' : 'Organisasi / Instansi';
@@ -205,7 +211,7 @@
                             @endforeach
                         </select>
                     </div>
-                    @if($event->location && $event->location_type !== 'webinar')
+                    @if($hasEventSchool && $event->location && $event->location_type !== 'webinar')
                     <div x-show="!needsOrganization()" x-cloak>
                         <span class="block text-sm font-semibold text-navy mb-2">{{ __('Sekolah') }}</span>
                         <p class="w-full px-4 py-3 rounded-xl border border-grey-200 bg-grey-50 text-sm text-navy">{{ $event->location }}</p>
@@ -213,8 +219,9 @@
                     </div>
                     @endif
                     <div x-show="needsOrganization()" x-cloak>
-                        <label class="block text-sm font-semibold text-navy mb-2" for="organization"><span x-text="organizationLabel()"></span></label>
-                        <input class="w-full px-4 py-3 rounded-xl border border-grey-200 focus:border-blue focus:ring-2 focus:ring-blue/20 outline-none transition text-sm" id="organization" name="organization" type="text" value="{{ old('organization') }}" :placeholder="organizationPlaceholder()"/>
+                        <label class="block text-sm font-semibold text-navy mb-2" for="organization"><span x-text="organizationLabel()"></span> <span class="text-red-500" x-show="organizationRequired()">*</span></label>
+                        <input class="w-full px-4 py-3 rounded-xl border border-grey-200 focus:border-blue focus:ring-2 focus:ring-blue/20 outline-none transition text-sm" id="organization" name="organization" type="text" value="{{ old('organization') }}" :placeholder="organizationPlaceholder()" :required="organizationRequired()"/>
+                        @error('organization') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
                     </div>
                     <div x-show="needsOrganization()" x-cloak>
                         <label class="block text-sm font-semibold text-navy mb-2" for="position">{{ __('Jabatan / Peran') }}</label>
@@ -251,7 +258,7 @@
                         <span class="material-symbols-outlined text-blue text-lg">verified_user</span>
                         {{ __('Bukti Dukung Peserta') }}
                     </h3>
-                    <p class="text-xs mt-1">{{ __('Setelah terdaftar, lengkapi bukti follow Instagram ISOC dan join WhatsApp Group kegiatan di Dashboard peserta. Modul, tes, dan rundown terbuka setelah bukti dukung lengkap.') }}</p>
+                    <p class="text-xs mt-1">{{ __('Setelah terdaftar, modul, tes, rundown, dan absensi langsung bisa diakses dari Dashboard peserta.') }}</p>
                 </div>
 
                 <label class="flex items-start gap-3 rounded-xl border border-grey-200 p-4 text-sm text-grey-600">
@@ -302,7 +309,7 @@
                         <span class="material-symbols-outlined text-blue text-lg">verified_user</span>
                         {{ __('Bukti Dukung Peserta') }}
                     </h3>
-                    <p class="text-xs mt-1">{{ __('Setelah terdaftar, lengkapi bukti follow Instagram ISOC dan join WhatsApp Group kegiatan di Dashboard peserta. Modul, tes, dan rundown terbuka setelah bukti dukung lengkap.') }}</p>
+                    <p class="text-xs mt-1">{{ __('Setelah terdaftar, modul, tes, rundown, dan absensi langsung bisa diakses dari Dashboard peserta.') }}</p>
                 </div>
 
                 <label class="flex items-start gap-3 rounded-xl border border-grey-200 p-4 text-sm text-grey-600">

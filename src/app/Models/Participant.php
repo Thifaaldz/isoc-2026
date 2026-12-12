@@ -78,9 +78,15 @@ class Participant extends Model
             ->exists();
     }
 
+    /**
+     * Follow IG & join WAG tidak lagi menjadi syarat akses: peserta yang sudah terdaftar
+     * di event langsung di-approve sehingga modul, tes, rundown, dan absensi terbuka.
+     * (Follow IG / join WAG tetap bisa dijadikan syarat sertifikat lewat pengaturan event.)
+     */
     public function syncInitialApprovalForEvent(LearningEvent $event): bool
     {
-        if (! $this->hasInitialProofForEvent($event)) {
+        // Hanya peserta yang memang terdaftar di event ini (jangan sampai mendaftarkan otomatis).
+        if (! $this->learningEvents()->whereKey($event->id)->exists()) {
             return false;
         }
 
@@ -96,7 +102,7 @@ class Participant extends Model
                 'admin_approved_at' => now(),
                 'tutor_approval_status' => 'approved',
                 'tutor_approved_at' => now(),
-                'approval_notes' => 'Auto-approved: bukti follow IG dan checklist join WAG sudah lengkap.',
+                'approval_notes' => 'Auto-approved: terdaftar di event.',
             ],
         ]);
 

@@ -67,10 +67,7 @@ class EventEnrollmentService
             ?: WagGroup::query()->where('status', 'active')->whereNotNull('invite_link')->latest()->first();
     }
 
-    /**
-     * Daftarkan peserta ke event. Akses modul/tes masih terkunci sampai peserta
-     * melengkapi bukti dukung (follow IG + join WAG) dari dashboard.
-     */
+    /** Daftarkan peserta ke event; akses modul/tes/absensi langsung terbuka (auto-approve). */
     public function enroll(Participant $participant, LearningEvent $event): void
     {
         $participant->learningEvents()->syncWithoutDetaching([
