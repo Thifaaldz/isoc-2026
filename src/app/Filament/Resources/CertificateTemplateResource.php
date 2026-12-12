@@ -175,6 +175,8 @@ class CertificateTemplateResource extends Resource
                                     ->visible(fn (Forms\Get $get) => ! in_array($get('type'), array_merge(static::imageElementTypes(), ['event_partner_logos', 'white_box', 'qr_code']), true)),
                                 // Skala logo per mitra diatur di Studio Sertifikat; disimpan ulang apa adanya agar tidak hilang.
                                 Forms\Components\Hidden::make('logo_scales'),
+                                Forms\Components\Hidden::make('logo_gap'),
+                                Forms\Components\Hidden::make('logo_margins'),
                             ])
                             ->defaultItems(0)
                             ->reorderableWithDragAndDrop()

@@ -187,12 +187,10 @@
     // Baris logo mitra (halaman 1 & 2): ukuran sama dengan Studio, termasuk skala per mitra.
     $partnerLogoRow = function (array $element, float $boxWidthMm, float $boxHeightMm) use ($eventPartnerLogos, $logoRatio): array {
         $layout = \App\Support\CertificateLogoRow::layout(
-            $eventPartnerLogos->map(fn (array $logo) => [
-                'ratio' => $logoRatio($logo['src']),
-                'scale' => \App\Support\CertificateLogoRow::scalePercent($element, $logo['id']) / 100,
-            ])->all(),
+            $eventPartnerLogos->map(fn (array $logo) => \App\Support\CertificateLogoRow::logoSettings($element, $logo['id'], $logoRatio($logo['src'])))->all(),
             $boxWidthMm,
             $boxHeightMm,
+            \App\Support\CertificateLogoRow::gapMm($element),
         );
 
         foreach ($layout['cells'] as $i => $cell) {
@@ -547,7 +545,7 @@
                     >
                         <tr>
                             @foreach ($logoRow['cells'] as $logo)
-                                <td style="width: {{ round($logo['cell'] - 2.6, 2) }}mm; height: {{ $logoRow['row_height'] }}mm;">
+                                <td style="width: {{ $logo['content'] }}mm; height: {{ $logoRow['row_height'] }}mm; padding: 0 {{ $logo['right'] }}mm 0 {{ $logo['left'] }}mm;">
                                     <img src="{{ $logo['src'] }}" alt="" style="width: {{ $logo['width'] }}mm; height: {{ $logo['height'] }}mm;">
                                 </td>
                             @endforeach
@@ -612,7 +610,7 @@
                     <table class="partner-logo-row" style="margin: 0 auto;">
                         <tr>
                             @foreach ($pageTwoLogoRow['cells'] as $logo)
-                                <td style="width: {{ round($logo['cell'] - 2.6, 2) }}mm; height: {{ $pageTwoLogoRow['row_height'] }}mm;">
+                                <td style="width: {{ $logo['content'] }}mm; height: {{ $pageTwoLogoRow['row_height'] }}mm; padding: 0 {{ $logo['right'] }}mm 0 {{ $logo['left'] }}mm;">
                                     <img src="{{ $logo['src'] }}" alt="" style="width: {{ $logo['width'] }}mm; height: {{ $logo['height'] }}mm;">
                                 </td>
                             @endforeach

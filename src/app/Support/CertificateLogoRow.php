@@ -17,8 +17,10 @@ class CertificateLogoRow
 
     public const MAX_SCALE = 250;
 
-    /** Jarak kiri-kanan tiap logo (mm), sama dengan padding sel tabel di PDF. */
+    /** Jarak antar-logo bawaan (mm): 1,3 mm kiri + 1,3 mm kanan tiap logo. */
     public const GAP_MM = 2.6;
+
+    public const MAX_GAP_MM = 30;
 
     /** Lebar slot logo maksimal (mm) pada skala 100%. */
     public const MAX_SLOT_MM = 32;
@@ -33,14 +35,49 @@ class CertificateLogoRow
             : 100;
     }
 
+    /** Jarak antar-logo bawaan (mm) dari elemen desain (`logo_gap`); default 2,6 mm. */
+    public static function gapMm(?array $element): float
+    {
+        $value = $element['logo_gap'] ?? null;
+
+        return is_numeric($value) ? round(max(0, min(self::MAX_GAP_MM, (float) $value)), 1) : self::GAP_MM;
+    }
+
     /**
-     * @param  list<array{ratio: float, scale: float}>  $logos  ratio = lebar/tinggi gambar, scale = 1.0 untuk 100%
-     * @return array{cells: list<array{width: float, height: float, cell: float}>, width: float, row_height: float, offset_y: float}
+     * Jarak kiri / kanan (mm) khusus satu logo mitra (`logo_margins` => [partner_id => [left, right]]).
+     * Kosong = separuh jarak bawaan, sehingga dua logo bersebelahan berjarak sebesar jarak bawaan.
      */
-    public static function layout(array $logos, float $boxWidthMm, float $boxHeightMm): array
+    public static function marginMm(?array $element, int|string|null $partnerId, string $side): float
+    {
+        $value = $partnerId !== null ? ($element['logo_margins'][$partnerId][$side] ?? null) : null;
+
+        return is_numeric($value)
+            ? round(max(0, min(self::MAX_GAP_MM, (float) $value)), 1)
+            : round(self::gapMm($element) / 2, 2);
+    }
+
+    /** Masukan layout untuk satu mitra: skala dan jarak kiri/kanan dari elemen desain. */
+    public static function logoSettings(?array $element, int|string|null $partnerId, float $ratio): array
+    {
+        return [
+            'ratio' => $ratio,
+            'scale' => self::scalePercent($element, $partnerId) / 100,
+            'left' => self::marginMm($element, $partnerId, 'left'),
+            'right' => self::marginMm($element, $partnerId, 'right'),
+            // Jarak diisi khusus logo ini: dihitung dari tepi gambar logo, bukan dari tepi slot 32 mm.
+            'tight' => $partnerId !== null && array_filter((array) ($element['logo_margins'][$partnerId] ?? []), 'is_numeric') !== [],
+        ];
+    }
+
+    /**
+     * @param  list<array{ratio: float, scale?: float, left?: float, right?: float, tight?: bool}>  $logos  ratio = lebar/tinggi gambar, scale = 1.0 untuk 100%, left/right = jarak (mm), tight = jarak dari tepi gambar
+     * @return array{cells: list<array{width: float, height: float, content: float, left: float, right: float, cell: float}>, width: float, row_height: float, offset_y: float}
+     */
+    public static function layout(array $logos, float $boxWidthMm, float $boxHeightMm, float $gapMm = self::GAP_MM): array
     {
         $count = max(1, count($logos));
-        $slot = max(1, min(self::MAX_SLOT_MM, ($boxWidthMm / $count) - self::GAP_MM));
+        $gapMm = max(0, $gapMm);
+        $slot = max(1, min(self::MAX_SLOT_MM, ($boxWidthMm / $count) - $gapMm));
 
         $cells = [];
 
@@ -49,19 +86,24 @@ class CertificateLogoRow
             $scale = max(self::MIN_SCALE, min(self::MAX_SCALE, (float) ($logo['scale'] ?? 1) * 100)) / 100;
             // Ukuran 100%: logo utuh (tidak gepeng) di dalam slot; lalu dikali skala mitra.
             $width = min($slot, $boxHeightMm * $ratio) * $scale;
+            $left = max(0, (float) ($logo['left'] ?? $gapMm / 2));
+            $right = max(0, (float) ($logo['right'] ?? $gapMm / 2));
+            // Bawaan: logo di tengah slot selebar sama. Bila jarak logo diatur sendiri, slot dipersempit seukuran gambarnya.
+            $content = ! empty($logo['tight']) ? $width : max($slot, $width);
 
-            $cells[] = ['width' => $width, 'height' => $width / $ratio, 'cell' => max($slot, $width) + self::GAP_MM];
+            $cells[] = ['width' => $width, 'height' => $width / $ratio, 'content' => $content, 'left' => $left, 'right' => $right];
         }
 
-        // Logo yang diperbesar melebihi lebar kotak: seluruh baris diperkecil merata agar tetap muat satu baris.
-        $total = array_sum(array_column($cells, 'cell'));
+        // Baris melebihi lebar kotak: seluruh baris (logo & jarak) diperkecil merata agar tetap muat satu baris.
+        $total = array_sum(array_map(fn (array $cell) => $cell['content'] + $cell['left'] + $cell['right'], $cells));
         $factor = $total > $boxWidthMm && $total > 0 ? $boxWidthMm / $total : 1;
 
-        $cells = array_map(fn (array $cell): array => [
-            'width' => round($cell['width'] * $factor, 2),
-            'height' => round($cell['height'] * $factor, 2),
-            'cell' => round($cell['cell'] * $factor, 2),
-        ], $cells);
+        $cells = array_map(function (array $cell) use ($factor): array {
+            $scaled = array_map(fn (float $value) => round($value * $factor, 2), $cell);
+            $scaled['cell'] = round($scaled['content'] + $scaled['left'] + $scaled['right'], 2);
+
+            return $scaled;
+        }, $cells);
 
         $rowHeight = max($boxHeightMm, ...array_column($cells, 'height') ?: [0]);
 

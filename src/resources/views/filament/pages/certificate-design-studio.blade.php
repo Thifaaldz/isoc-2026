@@ -69,17 +69,15 @@
                         $partnerLogos = function (float $boxWidth, float $boxHeight, array $element = []) use ($partnerLogoItems, $mm): string {
                             // Sama dengan PDF (CertificateLogoRow): slot logo maks. 32 mm, jarak 1,3 mm kiri-kanan, skala per mitra.
                             $layout = \App\Support\CertificateLogoRow::layout(
-                                array_map(fn (array $logo) => [
-                                    'ratio' => $logo['ratio'],
-                                    'scale' => \App\Support\CertificateLogoRow::scalePercent($element, $logo['id']) / 100,
-                                ], $partnerLogoItems),
+                                array_map(fn (array $logo) => \App\Support\CertificateLogoRow::logoSettings($element, $logo['id'], $logo['ratio']), $partnerLogoItems),
                                 $boxWidth,
                                 $boxHeight,
+                                \App\Support\CertificateLogoRow::gapMm($element),
                             );
                             $html = '';
 
                             foreach ($layout['cells'] as $i => $cell) {
-                                $html .= '<span style="display:flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:' . $mm($cell['cell']) . ';height:' . $mm($layout['row_height']) . ';padding:0 ' . $mm(1.3) . ';">'
+                                $html .= '<span style="display:flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:' . $mm($cell['cell']) . ';height:' . $mm($layout['row_height']) . ';padding:0 ' . $mm($cell['right']) . ' 0 ' . $mm($cell['left']) . ';">'
                                     . '<img src="' . e($partnerLogoItems[$i]['url']) . '" alt="" style="flex:none;width:' . $mm($cell['width']) . ';height:' . $mm($cell['height']) . ';"></span>';
                             }
 
@@ -348,14 +346,39 @@
                                         @endif
 
                                         @if (($element['type'] ?? 'custom_text') === 'event_partner_logos')
+                                            @php $logoGap = \App\Support\CertificateLogoRow::gapMm($element); @endphp
+
+                                            {{-- Pengaturan 1: jarak antar logo (satu nilai untuk semua celah). --}}
                                             <div class="col-span-2 rounded-lg border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-gray-900">
-                                                <span class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">Ukuran logo per mitra</span>
+                                                <div class="mb-1 flex items-center justify-between">
+                                                    <span class="text-xs font-semibold text-gray-700 dark:text-gray-200">↔ Jarak antar logo (bawaan)</span>
+                                                    <span class="text-xs font-semibold text-primary-600">{{ rtrim(rtrim(number_format($logoGap, 1, ',', ''), '0'), ',') }} mm</span>
+                                                </div>
                                                 <p class="mb-2 text-[11px] leading-4 text-gray-500 dark:text-gray-400">
-                                                    Perbesar logo yang terlihat kecil ({{ \App\Support\CertificateLogoRow::MIN_SCALE }}–{{ \App\Support\CertificateLogoRow::MAX_SCALE }}%). Bila baris melebihi lebar kotak, semua logo diperkecil merata. Klik Simpan Desain setelahnya.
+                                                    Dipakai semua logo yang jarak kiri/kanannya belum diisi di bawah (0–{{ \App\Support\CertificateLogoRow::MAX_GAP_MM }} mm, bawaan 2,6 mm).
+                                                </p>
+                                                <input
+                                                    type="range"
+                                                    min="0"
+                                                    max="{{ \App\Support\CertificateLogoRow::MAX_GAP_MM }}"
+                                                    step="0.5"
+                                                    value="{{ $logoGap }}"
+                                                    wire:model.live.debounce.300ms="elements.{{ $index }}.logo_gap"
+                                                    class="w-full"
+                                                >
+                                            </div>
+
+                                            {{-- Pengaturan 2: ukuran logo, masing-masing mitra. --}}
+                                            <div class="col-span-2 rounded-lg border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-gray-900">
+                                                <span class="mb-1 block text-xs font-semibold text-gray-700 dark:text-gray-200">⤢ Ukuran &amp; jarak per logo mitra</span>
+                                                <p class="mb-2 text-[11px] leading-4 text-gray-500 dark:text-gray-400">
+                                                    Atur tiap logo sendiri: <strong>ukuran</strong> ({{ \App\Support\CertificateLogoRow::MIN_SCALE }}–{{ \App\Support\CertificateLogoRow::MAX_SCALE }}%) serta <strong>jarak kiri</strong> dan <strong>jarak kanan</strong> (mm). Jarak kosong = mengikuti jarak bawaan. Bila baris melebihi lebar kotak, semua logo diperkecil merata.
                                                 </p>
                                                 @forelse ($partnerLogoItems as $logo)
                                                     @php $scale = \App\Support\CertificateLogoRow::scalePercent($element, $logo['id']); @endphp
-                                                    <div wire:key="logo-scale-{{ $index }}-{{ $logo['id'] }}" class="mb-2 flex items-center gap-2 last:mb-0">
+                                                    @php $defaultSide = rtrim(rtrim(number_format($logoGap / 2, 2, ',', ''), '0'), ','); @endphp
+                                                    <div wire:key="logo-scale-{{ $index }}-{{ $logo['id'] }}" class="mb-2 border-b border-gray-100 pb-2 last:mb-0 last:border-0 last:pb-0 dark:border-gray-800">
+                                                    <div class="flex items-center gap-2">
                                                         <img src="{{ $logo['url'] }}" alt="" class="h-7 w-10 shrink-0 object-contain">
                                                         <div class="min-w-0 flex-1">
                                                             <div class="truncate text-[11px] text-gray-600 dark:text-gray-300" title="{{ $logo['name'] }}">{{ $logo['name'] }}</div>
@@ -369,11 +392,29 @@
                                                                 class="w-full"
                                                             >
                                                         </div>
-                                                        <span class="w-10 shrink-0 text-right text-xs font-semibold text-gray-700 dark:text-gray-200">{{ $scale }}%</span>
+                                                        <span class="w-10 shrink-0 text-right text-xs font-semibold text-primary-600">{{ $scale }}%</span>
+                                                    </div>
+                                                    <div class="mt-1 grid grid-cols-2 gap-2 pl-12">
+                                                        @foreach (['left' => '← Jarak kiri', 'right' => 'Jarak kanan →'] as $side => $sideLabel)
+                                                            <label class="block">
+                                                                <span class="block text-[10px] text-gray-500 dark:text-gray-400">{{ $sideLabel }} (mm)</span>
+                                                                <input
+                                                                    type="number"
+                                                                    min="0"
+                                                                    max="{{ \App\Support\CertificateLogoRow::MAX_GAP_MM }}"
+                                                                    step="0.5"
+                                                                    placeholder="{{ $defaultSide }}"
+                                                                    wire:model.live.debounce.500ms="elements.{{ $index }}.logo_margins.{{ $logo['id'] }}.{{ $side }}"
+                                                                    class="w-full rounded-md border-gray-300 px-2 py-1 text-xs dark:border-gray-700 dark:bg-gray-950"
+                                                                >
+                                                            </label>
+                                                        @endforeach
+                                                    </div>
                                                     </div>
                                                 @empty
                                                     <p class="text-xs text-gray-500">Belum ada mitra event yang logonya tampil di sertifikat.</p>
                                                 @endforelse
+                                                <p class="mt-2 text-[11px] leading-4 text-gray-500 dark:text-gray-400">Klik <strong>Simpan Desain</strong> setelah mengatur.</p>
                                             </div>
                                         @endif
 
