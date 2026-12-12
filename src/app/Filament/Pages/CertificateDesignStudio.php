@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\CertificateTemplate;
 use App\Models\LearningEvent;
 use App\Models\Partner;
+use App\Support\CertificateLogoRow;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\Storage;
@@ -217,6 +218,27 @@ class CertificateDesignStudio extends Page
     public function imageElementTypes(): array
     {
         return ['sena_logo', 'logo', 'partner_logo', 'uploaded_logo', 'signature_image', 'uploaded_signature', 'image'];
+    }
+
+    /**
+     * Mitra yang logonya tampil di sertifikat, beserta rasio gambar untuk tata letak (sama dengan PDF).
+     *
+     * @return list<array{id: int, name: string, url: string, ratio: float}>
+     */
+    public function eventPartnerLogos(): array
+    {
+        return ($this->template()?->previewPartners() ?? collect())
+            ->where('status', 'active')
+            ->map(fn (Partner $partner) => [
+                'id' => $partner->id,
+                'name' => $partner->name,
+                'url' => $this->imageUrl($partner->logoSource()) ?: asset('images/sena-logo.png'),
+                'ratio' => filled($partner->logo_path)
+                    ? CertificateLogoRow::ratioFromPath($this->uploadedPath($partner->logo_path))
+                    : (filled($partner->logo_url) ? 1.0 : CertificateLogoRow::ratioFromPath('/images/sena-logo.png')),
+            ])
+            ->values()
+            ->all();
     }
 
     public function eventPartnerLogoUrls(): array

@@ -7,7 +7,8 @@
             ?: (file_exists(public_path(\App\Models\CertificateTemplate::DEFAULT_BACKGROUND))
                 ? asset(\App\Models\CertificateTemplate::DEFAULT_BACKGROUND)
                 : null);
-        $partnerLogoUrls = $this->eventPartnerLogoUrls();
+        $partnerLogoItems = $this->eventPartnerLogos();
+        $partnerLogoUrls = array_column($partnerLogoItems, 'url');
     @endphp
 
     <div class="space-y-6">
@@ -65,18 +66,24 @@
                         $percentY = fn (float $value): string => round($value / $pageHeight * 100, 4) . '%';
                         $qrPreview = $this->previewQrCode();
                         $hasPartnerElement = collect($elements)->contains(fn ($element) => ($element['type'] ?? null) === 'event_partner_logos');
-                        $partnerLogos = function (float $boxWidth, float $boxHeight) use ($partnerLogoUrls, $mm): string {
-                            // Sama dengan PDF: slot logo maks. 32 mm, jarak 1,3 mm kiri-kanan, logo utuh (tidak gepeng) di tengah slot.
-                            $count = max(1, count($partnerLogoUrls));
-                            $slot = min(32, ($boxWidth / $count) - 2.6);
+                        $partnerLogos = function (float $boxWidth, float $boxHeight, array $element = []) use ($partnerLogoItems, $mm): string {
+                            // Sama dengan PDF (CertificateLogoRow): slot logo maks. 32 mm, jarak 1,3 mm kiri-kanan, skala per mitra.
+                            $layout = \App\Support\CertificateLogoRow::layout(
+                                array_map(fn (array $logo) => [
+                                    'ratio' => $logo['ratio'],
+                                    'scale' => \App\Support\CertificateLogoRow::scalePercent($element, $logo['id']) / 100,
+                                ], $partnerLogoItems),
+                                $boxWidth,
+                                $boxHeight,
+                            );
                             $html = '';
 
-                            foreach ($partnerLogoUrls as $url) {
-                                $html .= '<span style="display:flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:' . $mm($slot + 2.6) . ';height:' . $mm($boxHeight) . ';padding:0 ' . $mm(1.3) . ';">'
-                                    . '<img src="' . e($url) . '" alt="" style="max-width:100%;max-height:100%;object-fit:contain;"></span>';
+                            foreach ($layout['cells'] as $i => $cell) {
+                                $html .= '<span style="display:flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:' . $mm($cell['cell']) . ';height:' . $mm($layout['row_height']) . ';padding:0 ' . $mm(1.3) . ';">'
+                                    . '<img src="' . e($partnerLogoItems[$i]['url']) . '" alt="" style="flex:none;width:' . $mm($cell['width']) . ';height:' . $mm($cell['height']) . ';"></span>';
                             }
 
-                            return $html;
+                            return '<div style="display:flex;position:absolute;left:0;top:' . $mm($layout['offset_y']) . ';height:' . $mm($layout['row_height']) . ';">' . $html . '</div>';
                         };
                     @endphp
                     <style>
@@ -117,7 +124,7 @@
 
                         @if (! $hasPartnerElement && filled($partnerLogoUrls))
                             {{-- PDF otomatis menambahkan logo mitra event di posisi ini bila desain belum punya elemen Logo Mitra Event. --}}
-                            <div style="position: absolute; left: {{ $percentX(18) }}; top: {{ $percentY(14) }}; width: {{ $percentX(86) }}; height: {{ $percentY(16) }}; z-index: 5; display: flex; pointer-events: none;" title="Logo mitra event (otomatis)">
+                            <div style="position: absolute; left: {{ $percentX(18) }}; top: {{ $percentY(14) }}; width: {{ $percentX(86) }}; height: {{ $percentY(16) }}; z-index: 5; pointer-events: none;" title="Logo mitra event (otomatis)">
                                 {!! $partnerLogos(86, 16) !!}
                             </div>
                         @endif
@@ -146,7 +153,7 @@
                             >
                                 @if ($type === 'event_partner_logos')
                                     @if (filled($partnerLogoUrls))
-                                        <div style="display: flex; height: 100%; overflow: hidden;">{!! $partnerLogos($elementWidth, $elementHeight) !!}</div>
+                                        <div style="position: relative; height: 100%;">{!! $partnerLogos($elementWidth, $elementHeight, $element) !!}</div>
                                     @else
                                         <span class="cert-hint grid h-full place-items-center text-xs text-gray-500">Logo mitra event (kosong bila event tanpa mitra)</span>
                                     @endif
@@ -337,6 +344,36 @@
                                                 <p class="mt-2 text-[11px] leading-4 text-gray-500 dark:text-gray-400">
                                                     Setelah upload, geser gambar di kanvas lalu klik Simpan Desain.
                                                 </p>
+                                            </div>
+                                        @endif
+
+                                        @if (($element['type'] ?? 'custom_text') === 'event_partner_logos')
+                                            <div class="col-span-2 rounded-lg border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-gray-900">
+                                                <span class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">Ukuran logo per mitra</span>
+                                                <p class="mb-2 text-[11px] leading-4 text-gray-500 dark:text-gray-400">
+                                                    Perbesar logo yang terlihat kecil ({{ \App\Support\CertificateLogoRow::MIN_SCALE }}–{{ \App\Support\CertificateLogoRow::MAX_SCALE }}%). Bila baris melebihi lebar kotak, semua logo diperkecil merata. Klik Simpan Desain setelahnya.
+                                                </p>
+                                                @forelse ($partnerLogoItems as $logo)
+                                                    @php $scale = \App\Support\CertificateLogoRow::scalePercent($element, $logo['id']); @endphp
+                                                    <div wire:key="logo-scale-{{ $index }}-{{ $logo['id'] }}" class="mb-2 flex items-center gap-2 last:mb-0">
+                                                        <img src="{{ $logo['url'] }}" alt="" class="h-7 w-10 shrink-0 object-contain">
+                                                        <div class="min-w-0 flex-1">
+                                                            <div class="truncate text-[11px] text-gray-600 dark:text-gray-300" title="{{ $logo['name'] }}">{{ $logo['name'] }}</div>
+                                                            <input
+                                                                type="range"
+                                                                min="{{ \App\Support\CertificateLogoRow::MIN_SCALE }}"
+                                                                max="{{ \App\Support\CertificateLogoRow::MAX_SCALE }}"
+                                                                step="5"
+                                                                value="{{ $scale }}"
+                                                                wire:model.live.debounce.300ms="elements.{{ $index }}.logo_scales.{{ $logo['id'] }}"
+                                                                class="w-full"
+                                                            >
+                                                        </div>
+                                                        <span class="w-10 shrink-0 text-right text-xs font-semibold text-gray-700 dark:text-gray-200">{{ $scale }}%</span>
+                                                    </div>
+                                                @empty
+                                                    <p class="text-xs text-gray-500">Belum ada mitra event yang logonya tampil di sertifikat.</p>
+                                                @endforelse
                                             </div>
                                         @endif
 

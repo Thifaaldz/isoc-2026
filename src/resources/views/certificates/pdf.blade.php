@@ -141,12 +141,14 @@
     $templateImageSrc = $imageDataUri($certificateTemplate?->background_image) ?: $templateImageSrc;
     $templateElements = collect($certificateTemplate?->elements ?? [])->values();
     $imageElementTypes = ['sena_logo', 'logo', 'partner_logo', 'uploaded_logo', 'signature_image', 'uploaded_signature', 'image'];
-    $eventPartnerLogoSrcs = $event?->certificatePartners
+    // id mitra disimpan bersama gambarnya agar skala logo per mitra (dari Studio) bisa diterapkan.
+    $eventPartnerLogos = $event?->certificatePartners
         ?->where('status', 'active')
-        ->map(fn ($partner) => $imageDataUri($partner->logo_path) ?: $imageDataUri($partner->logo_url) ?: $senaLogoSrc)
-        ->filter()
+        ->map(fn ($partner) => ['id' => $partner->id, 'src' => $imageDataUri($partner->logo_path) ?: $imageDataUri($partner->logo_url) ?: $senaLogoSrc])
+        ->filter(fn (array $logo) => filled($logo['src']))
         ->values()
         ?? collect();
+    $eventPartnerLogoSrcs = $eventPartnerLogos->pluck('src')->values();
 
     if (! $templateElements->contains(fn ($element) => ($element['type'] ?? null) === 'event_partner_logos') && $eventPartnerLogoSrcs->isNotEmpty()) {
         $templateElements->prepend([
@@ -158,6 +160,8 @@
             'height' => 16,
         ]);
     }
+
+    $partnerLogoElement = $templateElements->first(fn ($element) => ($element['type'] ?? null) === 'event_partner_logos');
 
     // Rasio lebar/tinggi logo dipakai agar logo tidak gepeng (dompdf tidak mendukung object-fit).
     $logoRatio = function (string $src): float {
@@ -179,11 +183,23 @@
 
         return $size && $size[1] > 0 ? $size[0] / $size[1] : 1.0;
     };
-    $fitLogo = function (string $src, float $maxWidthMm, float $maxHeightMm) use ($logoRatio): array {
-        $ratio = max(0.1, $logoRatio($src));
-        $width = min($maxWidthMm, $maxHeightMm * $ratio);
 
-        return ['src' => $src, 'width' => round($width, 2), 'height' => round($width / $ratio, 2)];
+    // Baris logo mitra (halaman 1 & 2): ukuran sama dengan Studio, termasuk skala per mitra.
+    $partnerLogoRow = function (array $element, float $boxWidthMm, float $boxHeightMm) use ($eventPartnerLogos, $logoRatio): array {
+        $layout = \App\Support\CertificateLogoRow::layout(
+            $eventPartnerLogos->map(fn (array $logo) => [
+                'ratio' => $logoRatio($logo['src']),
+                'scale' => \App\Support\CertificateLogoRow::scalePercent($element, $logo['id']) / 100,
+            ])->all(),
+            $boxWidthMm,
+            $boxHeightMm,
+        );
+
+        foreach ($layout['cells'] as $i => $cell) {
+            $layout['cells'][$i]['src'] = $eventPartnerLogos[$i]['src'];
+        }
+
+        return $layout;
     };
 
     $pageTwoLogoSrcs = $eventPartnerLogoSrcs;
@@ -522,18 +538,16 @@
             @if ($type === 'event_partner_logos')
                 @if ($eventPartnerLogoSrcs->isNotEmpty())
                     @php
-                        // Logo disusun dalam sel tabel berukuran sama agar seluruh mitra muat dalam satu baris.
-                        $logoCount = max(1, $eventPartnerLogoSrcs->count());
-                        $logoSlotMm = min(32, ($widthMm / $logoCount) - 2.6);
+                        // Logo disusun satu baris; skala per mitra dari Studio, baris diperkecil merata bila melebihi kotak.
+                        $logoRow = $partnerLogoRow($element, $widthMm, $heightMm);
                     @endphp
                     <table
                         class="event-partner-logos"
-                        style="left: {{ $x }}mm; top: {{ $y }}mm; width: {{ min($widthMm, ($logoSlotMm + 2.6) * $logoCount) }}mm; height: {{ $heightMm }}mm;"
+                        style="left: {{ $x }}mm; top: {{ $y + $logoRow['offset_y'] }}mm; width: {{ $logoRow['width'] }}mm; height: {{ $logoRow['row_height'] }}mm;"
                     >
                         <tr>
-                            @foreach ($eventPartnerLogoSrcs as $partnerLogoSrc)
-                                @php $logo = $fitLogo($partnerLogoSrc, $logoSlotMm, $heightMm); @endphp
-                                <td style="width: {{ $logoSlotMm }}mm; height: {{ $heightMm }}mm;">
+                            @foreach ($logoRow['cells'] as $logo)
+                                <td style="width: {{ round($logo['cell'] - 2.6, 2) }}mm; height: {{ $logoRow['row_height'] }}mm;">
                                     <img src="{{ $logo['src'] }}" alt="" style="width: {{ $logo['width'] }}mm; height: {{ $logo['height'] }}mm;">
                                 </td>
                             @endforeach
@@ -592,15 +606,13 @@
             <div class="transcript-head">
                 @if ($pageTwoLogoSrcs->isNotEmpty())
                     @php
-                        // Baris logo sama dengan halaman 1: slot maksimal 32mm, tinggi 24mm, di tengah.
-                        $pageTwoLogoCount = $pageTwoLogoSrcs->count();
-                        $pageTwoLogoSlotMm = min(32, (251 / $pageTwoLogoCount) - 2.6);
+                        // Baris logo sama dengan halaman 1 (termasuk skala per mitra): slot maksimal 32mm, tinggi 24mm, di tengah.
+                        $pageTwoLogoRow = $partnerLogoRow($partnerLogoElement ?? [], 251, 24);
                     @endphp
                     <table class="partner-logo-row" style="margin: 0 auto;">
                         <tr>
-                            @foreach ($pageTwoLogoSrcs as $pageTwoLogoSrc)
-                                @php $logo = $fitLogo($pageTwoLogoSrc, $pageTwoLogoSlotMm, 24); @endphp
-                                <td style="width: {{ $pageTwoLogoSlotMm }}mm; height: 24mm;">
+                            @foreach ($pageTwoLogoRow['cells'] as $logo)
+                                <td style="width: {{ round($logo['cell'] - 2.6, 2) }}mm; height: {{ $pageTwoLogoRow['row_height'] }}mm;">
                                     <img src="{{ $logo['src'] }}" alt="" style="width: {{ $logo['width'] }}mm; height: {{ $logo['height'] }}mm;">
                                 </td>
                             @endforeach

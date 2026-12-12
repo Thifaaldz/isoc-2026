@@ -173,6 +173,8 @@ class CertificateTemplateResource extends Resource
                                     ->label('Warna Teks')
                                     ->default('#111827')
                                     ->visible(fn (Forms\Get $get) => ! in_array($get('type'), array_merge(static::imageElementTypes(), ['event_partner_logos', 'white_box', 'qr_code']), true)),
+                                // Skala logo per mitra diatur di Studio Sertifikat; disimpan ulang apa adanya agar tidak hilang.
+                                Forms\Components\Hidden::make('logo_scales'),
                             ])
                             ->defaultItems(0)
                             ->reorderableWithDragAndDrop()
