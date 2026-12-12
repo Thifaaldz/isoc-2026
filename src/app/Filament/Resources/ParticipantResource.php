@@ -124,7 +124,6 @@ class ParticipantResource extends Resource
         return [
             Tables\Columns\TextColumn::make('user.name')->label('Nama')->searchable()->sortable(),
             Tables\Columns\TextColumn::make('participant_category')->label('Kategori')->badge()->toggleable(),
-            Tables\Columns\TextColumn::make('school.name')->label('Sekolah')->searchable()->sortable(),
             Tables\Columns\TextColumn::make('nik')->label('NIK')->searchable()->sortable(),
             Tables\Columns\TextColumn::make('nis')->label('NISN / NIM')->searchable()->sortable(),
             Tables\Columns\TextColumn::make('grade')->label('Kelas')->searchable()->sortable(),
@@ -153,7 +152,7 @@ class ParticipantResource extends Resource
                 ->searchable(['name', 'email'])->sortable()
                 ->description(fn (Participant $record) => collect([
                     $record->user?->email,
-                    collect([$record->school?->name, $record->grade ? 'Kelas ' . $record->grade : null])->filter()->implode(' · '),
+                    collect([$record->organization, $record->grade ? 'Kelas ' . $record->grade : null])->filter()->implode(' · '),
                 ])->filter()->implode(' — ')),
             Tables\Columns\TextColumn::make('bukti_dukung')->label('Bukti Dukung')->badge()
                 ->state(fn () => ['IG', 'WAG'])

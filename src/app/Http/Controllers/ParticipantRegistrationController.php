@@ -141,6 +141,8 @@ class ParticipantRegistrationController
         $programLocationId = $learningEvent?->school_id
             ?: $request->input('school_id')
             ?: School::query()->where('status', 'active')->orderBy('id')->value('id');
+        // Asal sekolah pelajar hanya otomatis bila event punya lokasi; tanpa lokasi, pelajar mengisinya sendiri.
+        $eventHasSchool = (bool) $learningEvent?->school_id;
 
         if ($learningEvent && ($reason = app(EventEnrollmentService::class)->registrationClosedReason($learningEvent))) {
             return back()->withInput()->withErrors(['event' => $reason]);
@@ -155,8 +157,7 @@ class ParticipantRegistrationController
             'nis' => $identityRules,
             'nik' => ['nullable', 'regex:' . IdentityNumber::NIK_REGEX],
             'grade' => [$isStudent ? 'required' : 'nullable', Rule::in(array_keys(self::GRADE_OPTIONS))],
-            // Pelajar tidak mengisi asal sekolah: diambil dari lokasi event (lihat di bawah).
-            'organization' => ['nullable', 'string', 'max:255'],
+            'organization' => [$isStudent && ! $eventHasSchool ? 'required' : 'nullable', 'string', 'max:255'],
             'position' => ['nullable', 'string', 'max:255'],
             'gender' => ['required', Rule::in(['L', 'P'])],
             'birth_date' => ['nullable', 'date', 'before:today'],
@@ -170,9 +171,10 @@ class ParticipantRegistrationController
             'nis' => $identityLabel,
             'nik' => 'NIK',
             'participant_category' => 'kategori peserta',
+            'organization' => $isStudent ? 'nama sekolah' : 'organisasi / instansi',
         ]);
 
-        if ($isStudent) {
+        if ($isStudent && $eventHasSchool) {
             $validated['organization'] = School::query()->whereKey($programLocationId)->value('name');
         }
 
